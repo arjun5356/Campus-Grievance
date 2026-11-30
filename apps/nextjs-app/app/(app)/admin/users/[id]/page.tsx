@@ -10,21 +10,12 @@ import {
 import { ROLE_LABELS } from "@/lib/constants";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { PageHeader } from "@/components/ui/page-header";
-import { Panel } from "@/components/ui/panel";
+import { DetailRow, Panel } from "@/components/ui/panel";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/empty-state";
 import { UserEditForm } from "@/components/admin/user-edit-form";
 
 export const metadata: Metadata = { title: "Edit account" };
-
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[110px_minmax(0,1fr)] gap-3 border-b border-line py-2 last:border-0">
-      <dt className="text-[12px] text-muted">{label}</dt>
-      <dd className="min-w-0 text-[12.5px] text-ink-soft">{value}</dd>
-    </div>
-  );
-}
 
 export default async function AdminUserDetailPage({
   params,
@@ -92,22 +83,23 @@ export default async function AdminUserDetailPage({
         <aside className="space-y-4">
           <Panel title="Account record">
             <dl>
-              <Row label="Email" value={profile.email ?? "—"} />
-              <Row
-                label="Role"
-                value={ROLE_LABELS[profile.role]}
-              />
-              <Row
-                label="Department"
-                value={profile.department?.name ?? "—"}
-              />
-              <Row label="Roll number" value={profile.roll_number ?? "—"} />
-              <Row
-                label="Status"
-                value={profile.is_active ? "Active" : "Inactive"}
-              />
-              <Row label="Created" value={formatDateTime(profile.created_at)} />
-              <Row label="Last updated" value={formatDate(profile.updated_at)} />
+              <DetailRow label="Email">{profile.email ?? "—"}</DetailRow>
+              <DetailRow label="Role">{ROLE_LABELS[profile.role]}</DetailRow>
+              <DetailRow label="Department">
+                {profile.department?.name ?? "—"}
+              </DetailRow>
+              <DetailRow label="Roll number">
+                {profile.roll_number ?? "—"}
+              </DetailRow>
+              <DetailRow label="Status">
+                {profile.is_active ? "Active" : "Inactive"}
+              </DetailRow>
+              <DetailRow label="Created">
+                {formatDateTime(profile.created_at)}
+              </DetailRow>
+              <DetailRow label="Last updated">
+                {formatDate(profile.updated_at)}
+              </DetailRow>
             </dl>
           </Panel>
 

@@ -29,7 +29,7 @@ export default function GlobalError({
         <button
           type="button"
           onClick={reset}
-          className="mt-5 inline-flex h-9 items-center rounded-sm bg-accent px-3.5 text-[13px] font-medium text-white hover:bg-accent-hover"
+          className="mt-5 inline-flex h-9 items-center rounded-md bg-accent px-3.5 text-[13px] font-medium text-white hover:bg-accent-hover"
         >
           Try again
         </button>

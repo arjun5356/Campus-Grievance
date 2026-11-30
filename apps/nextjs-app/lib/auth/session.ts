@@ -72,3 +72,16 @@ export async function requireAdmin() {
 export async function requireStaffOrAdmin() {
   return requireRole(["staff", "admin"]);
 }
+
+/** Rejects external or protocol-relative redirect targets. */
+export function safeNext(value: unknown): string {
+  const next = typeof value === "string" ? value : "";
+  if (
+    !next.startsWith("/") ||
+    next.startsWith("//") ||
+    next.includes("\\")
+  ) {
+    return "/dashboard";
+  }
+  return next;
+}

@@ -20,7 +20,7 @@ export default function AccountDisabledPage() {
         <form action={signOut} className="mt-5">
           <button
             type="submit"
-            className="inline-flex h-9 items-center rounded-sm border border-line-strong bg-surface px-3.5 text-[13px] font-medium text-ink hover:bg-canvas"
+            className="inline-flex h-9 items-center rounded-md border border-line-strong bg-surface px-3.5 text-[13px] font-medium text-ink hover:bg-canvas"
           >
             Sign out
           </button>

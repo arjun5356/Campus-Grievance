@@ -2,22 +2,11 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { safeNext } from "@/lib/auth/session";
 import { createClient, supabaseConfigured } from "@/lib/supabase/server";
 import { loginSchema, registerSchema } from "@/lib/validation/schemas";
 import { fieldErrors, formString } from "@/lib/validation/form";
 import type { ActionState } from "@/lib/types";
-
-function safeNext(value: FormDataEntryValue | null): string {
-  const next = typeof value === "string" ? value : "";
-  if (
-    !next.startsWith("/") ||
-    next.startsWith("//") ||
-    next.includes("\\")
-  ) {
-    return "/dashboard";
-  }
-  return next;
-}
 
 export async function signIn(
   _previous: ActionState,

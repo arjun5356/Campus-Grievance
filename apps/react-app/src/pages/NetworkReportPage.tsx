@@ -187,7 +187,7 @@ export default function NetworkReportPage() {
                 </Field>
               </div>
 
-              <fieldset className="rounded-sm border border-line px-4 py-3">
+              <fieldset className="rounded-lg border border-line px-4 py-3">
                 <legend className="px-1 text-[12.5px] font-medium text-ink-soft">
                   Speed test results
                 </legend>

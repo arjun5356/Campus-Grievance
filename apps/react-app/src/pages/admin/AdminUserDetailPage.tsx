@@ -5,6 +5,7 @@ import {
   Alert,
   Badge,
   Button,
+  DetailRow,
   ErrorBlock,
   Field,
   LoadingBlock,
@@ -19,15 +20,6 @@ import { updateManagedUser } from "@/services/admin";
 import { ROLE_LABELS } from "@/utils/constants";
 import { formatDate, formatDateTime } from "@/utils/format";
 import type { AdminUserRow, UserRole } from "@/types";
-
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[110px_minmax(0,1fr)] gap-3 border-b border-line py-2 last:border-0">
-      <dt className="text-[12px] text-muted">{label}</dt>
-      <dd className="min-w-0 text-[12.5px] text-ink-soft">{value}</dd>
-    </div>
-  );
-}
 
 function UserAccessForm({
   record,
@@ -218,12 +210,22 @@ export default function AdminUserDetailPage() {
         <aside className="space-y-4">
           <Panel title="Account record">
             <dl>
-              <Row label="Role" value={ROLE_LABELS[record.role]} />
-              <Row label="Department" value={record.department?.name ?? "—"} />
-              <Row label="Roll number" value={record.roll_number ?? "—"} />
-              <Row label="Status" value={record.is_active ? "Active" : "Inactive"} />
-              <Row label="Created" value={formatDateTime(record.created_at)} />
-              <Row label="Last updated" value={formatDate(record.updated_at)} />
+              <DetailRow label="Role">{ROLE_LABELS[record.role]}</DetailRow>
+              <DetailRow label="Department">
+                {record.department?.name ?? "—"}
+              </DetailRow>
+              <DetailRow label="Roll number">
+                {record.roll_number ?? "—"}
+              </DetailRow>
+              <DetailRow label="Status">
+                {record.is_active ? "Active" : "Inactive"}
+              </DetailRow>
+              <DetailRow label="Created">
+                {formatDateTime(record.created_at)}
+              </DetailRow>
+              <DetailRow label="Last updated">
+                {formatDate(record.updated_at)}
+              </DetailRow>
             </dl>
           </Panel>
 

@@ -90,7 +90,7 @@ function SlaPolicyRow({
               }))
             }
             aria-label={`${PRIORITY_LABELS[priority]} resolution hours`}
-            className="h-8 w-full rounded-sm border border-line-strong bg-surface px-2 text-[12.5px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
+            className="h-8 w-full rounded-md border border-line-strong bg-surface px-2 text-[12.5px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
             required
           />
         </div>

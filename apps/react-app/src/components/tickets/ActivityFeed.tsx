@@ -105,7 +105,7 @@ export function ActivityFeed({
               )}
             />
             <div className="min-w-0 flex-1 pl-3">
-              <div className="rounded-sm border border-line bg-surface">
+              <div className="rounded-md border border-line bg-surface">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-1.5">
                   <p className="text-[12px] font-medium text-ink">
                     {comment.author?.full_name ?? "Deleted user"}

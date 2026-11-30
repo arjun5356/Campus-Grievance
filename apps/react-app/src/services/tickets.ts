@@ -205,16 +205,18 @@ export async function getOverdueTickets(limit = 6): Promise<TicketListRow[]> {
   return (data ?? []) as unknown as TicketListRow[];
 }
 
+function countByStatus(status: string) {
+  const supabase = requireSupabase();
+  return supabase
+    .from("tickets")
+    .select("*", { count: "exact", head: true })
+    .eq("status", status);
+}
+
 export async function getDashboardStats(): Promise<DashboardStats> {
   const supabase = requireSupabase();
   const now = new Date().toISOString();
   const since = new Date(Date.now() - 30 * 86400000).toISOString();
-
-  const countStatus = (status: string) =>
-    supabase
-      .from("tickets")
-      .select("*", { count: "exact", head: true })
-      .eq("status", status);
 
   const [
     open,
@@ -225,9 +227,9 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     resolvedLast30Result,
     completed,
   ] = await Promise.all([
-    countStatus("open"),
-    countStatus("assigned"),
-    countStatus("in_progress"),
+    countByStatus("open"),
+    countByStatus("assigned"),
+    countByStatus("in_progress"),
     supabase
       .from("tickets")
       .select("*", { count: "exact", head: true })
@@ -307,14 +309,8 @@ export async function getSidebarCounts(): Promise<SidebarCounts> {
   const [totalResult, openResult, inProgressResult, overdueResult] =
     await Promise.all([
       supabase.from("tickets").select("*", { count: "exact", head: true }),
-      supabase
-        .from("tickets")
-        .select("*", { count: "exact", head: true })
-        .eq("status", "open"),
-      supabase
-        .from("tickets")
-        .select("*", { count: "exact", head: true })
-        .eq("status", "in_progress"),
+      countByStatus("open"),
+      countByStatus("in_progress"),
       supabase
         .from("tickets")
         .select("*", { count: "exact", head: true })

@@ -22,7 +22,7 @@ export default function AppError({
       <button
         type="button"
         onClick={reset}
-        className="mt-4 inline-flex h-9 items-center rounded-sm bg-accent px-3.5 text-[13px] font-medium text-white hover:bg-accent-hover"
+        className="mt-4 inline-flex h-9 items-center rounded-md bg-accent px-3.5 text-[13px] font-medium text-white hover:bg-accent-hover"
       >
         Retry
       </button>

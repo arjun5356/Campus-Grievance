@@ -25,24 +25,17 @@ import {
   CONNECTION_LABELS,
   ISSUE_LABELS,
   MIN_NETWORK_SAMPLES,
-  type AnalyticsRange,
+  parseAnalyticsDays,
 } from "@/utils/constants";
 import { formatDateTime, formatMbps, formatPercent } from "@/utils/format";
 import { qualityBand } from "@/utils/network";
 import { buttonClass } from "@/components/common/buttonClass";
 
-function parseDays(value: string | null): AnalyticsRange {
-  const parsed = Number(value);
-  return (ANALYTICS_RANGES as readonly number[]).includes(parsed)
-    ? (parsed as AnalyticsRange)
-    : 30;
-}
-
 export default function NetworkPage() {
   usePageTitle("Network health");
   const { profile } = useAuth();
   const [params, setParams] = useSearchParams();
-  const days = parseDays(params.get("days"));
+  const days = parseAnalyticsDays(params.get("days"));
   const analytics = useNetworkAnalytics(days);
   const recent = useRecentMeasurements(10);
   const submitted = params.get("submitted") === "1";

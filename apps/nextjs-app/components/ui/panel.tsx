@@ -42,3 +42,18 @@ export function Panel({
     </section>
   );
 }
+
+export function DetailRow({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="grid grid-cols-[120px_minmax(0,1fr)] gap-3 border-b border-line py-2 last:border-0">
+      <dt className="text-[12px] text-muted">{label}</dt>
+      <dd className="min-w-0 text-[12.5px] text-ink-soft">{children}</dd>
+    </div>
+  );
+}

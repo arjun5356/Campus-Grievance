@@ -93,6 +93,16 @@ export default async function TicketsPage({
     },
   ];
 
+  const hasFilters = Boolean(
+    filters.search ||
+      filters.status ||
+      filters.category ||
+      filters.priority ||
+      filters.sla ||
+      filters.department ||
+      filters.mine,
+  );
+
   return (
     <>
       <PageHeader
@@ -156,24 +166,10 @@ export default async function TicketsPage({
           showDepartment
           showAssignee={profile.role !== "student"}
           emptyTitle={
-            filters.search ||
-            filters.status ||
-            filters.category ||
-            filters.priority ||
-            filters.sla ||
-            filters.department ||
-            filters.mine
-              ? "No tickets match these filters"
-              : "No tickets yet"
+            hasFilters ? "No tickets match these filters" : "No tickets yet"
           }
           emptyDescription={
-            filters.search ||
-            filters.status ||
-            filters.category ||
-            filters.priority ||
-            filters.sla ||
-            filters.department ||
-            filters.mine
+            hasFilters
               ? "Try clearing the filters to see the full queue."
               : profile.role === "student"
                 ? "Report a campus issue and it will appear here."

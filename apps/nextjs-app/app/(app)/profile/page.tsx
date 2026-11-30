@@ -3,20 +3,11 @@ import { requireUser } from "@/lib/auth/session";
 import { ROLE_LABELS } from "@/lib/constants";
 import { formatDate } from "@/lib/format";
 import { PageHeader } from "@/components/ui/page-header";
-import { Panel } from "@/components/ui/panel";
+import { DetailRow, Panel } from "@/components/ui/panel";
 import { Badge } from "@/components/ui/badge";
 import { ProfileForm } from "@/components/profile/profile-form";
 
 export const metadata: Metadata = { title: "Profile" };
-
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[130px_minmax(0,1fr)] gap-3 border-b border-line py-2 last:border-0">
-      <dt className="text-[12px] text-muted">{label}</dt>
-      <dd className="min-w-0 text-[12.5px] text-ink-soft">{value}</dd>
-    </div>
-  );
-}
 
 export default async function ProfilePage() {
   const { user, profile } = await requireUser();
@@ -39,24 +30,22 @@ export default async function ProfilePage() {
         <aside className="space-y-4">
           <Panel title="Account">
             <dl>
-              <Row label="Email" value={user.email ?? "—"} />
-              <Row
-                label="Role"
-                value={
-                  <Badge tone={profile.role === "admin" ? "accent" : "neutral"}>
-                    {ROLE_LABELS[profile.role]}
-                  </Badge>
-                }
-              />
-              <Row
-                label="Department"
-                value={
-                  profile.department?.name ??
-                  (profile.role === "student" ? "Not applicable" : "Unassigned")
-                }
-              />
-              <Row label="Status" value={profile.is_active ? "Active" : "Inactive"} />
-              <Row label="Member since" value={formatDate(profile.created_at)} />
+              <DetailRow label="Email">{user.email ?? "—"}</DetailRow>
+              <DetailRow label="Role">
+                <Badge tone={profile.role === "admin" ? "accent" : "neutral"}>
+                  {ROLE_LABELS[profile.role]}
+                </Badge>
+              </DetailRow>
+              <DetailRow label="Department">
+                {profile.department?.name ??
+                  (profile.role === "student" ? "Not applicable" : "Unassigned")}
+              </DetailRow>
+              <DetailRow label="Status">
+                {profile.is_active ? "Active" : "Inactive"}
+              </DetailRow>
+              <DetailRow label="Member since">
+                {formatDate(profile.created_at)}
+              </DetailRow>
             </dl>
           </Panel>
 

@@ -102,3 +102,10 @@ export const PAGE_SIZE = 15;
 export const MIN_NETWORK_SAMPLES = 3;
 export const ANALYTICS_RANGES = [7, 30, 90] as const;
 export type AnalyticsRange = (typeof ANALYTICS_RANGES)[number];
+
+export function parseAnalyticsDays(value: string | null | undefined): AnalyticsRange {
+  const parsed = Number(value);
+  return (ANALYTICS_RANGES as readonly number[]).includes(parsed)
+    ? (parsed as AnalyticsRange)
+    : 30;
+}

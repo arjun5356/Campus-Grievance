@@ -12,6 +12,7 @@ import {
   CONNECTION_LABELS,
   ISSUE_LABELS,
   MIN_NETWORK_SAMPLES,
+  parseAnalyticsDays,
 } from "@/lib/constants";
 import { PageHeader, StatStrip } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
@@ -33,11 +34,6 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Network health" };
 
-function parseDays(value: string | undefined): number {
-  const parsed = Number(value);
-  return (ANALYTICS_RANGES as readonly number[]).includes(parsed) ? parsed : 30;
-}
-
 export default async function NetworkPage({
   searchParams,
 }: {
@@ -45,7 +41,7 @@ export default async function NetworkPage({
 }) {
   const { profile } = await requireUser();
   const params = await searchParams;
-  const days = parseDays(params.days);
+  const days = parseAnalyticsDays(params.days);
 
   const [analytics, recent] = await Promise.all([
     getNetworkAnalytics(days),
@@ -83,7 +79,7 @@ export default async function NetworkPage({
             <div
               role="group"
               aria-label="Reporting period"
-              className="inline-flex overflow-hidden rounded-sm border border-line-strong"
+              className="inline-flex overflow-hidden rounded-md border border-line-strong"
             >
               {ANALYTICS_RANGES.map((range) => (
                 <Link

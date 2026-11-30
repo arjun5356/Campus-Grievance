@@ -18,17 +18,10 @@ import {
   ANALYTICS_RANGES,
   PRIORITY_LABELS,
   STATUS_LABELS,
-  type AnalyticsRange,
+  parseAnalyticsDays,
 } from "@/utils/constants";
 import { formatHours, formatPercent } from "@/utils/format";
 import type { BreakdownRow } from "@/types";
-
-function parseDays(value: string | null): AnalyticsRange {
-  const parsed = Number(value);
-  return (ANALYTICS_RANGES as readonly number[]).includes(parsed)
-    ? (parsed as AnalyticsRange)
-    : 30;
-}
 
 function BreakdownTable({
   rows,
@@ -89,7 +82,7 @@ export default function AnalyticsPage() {
   usePageTitle("Analytics");
   const { profile } = useAuth();
   const [params, setParams] = useSearchParams();
-  const days = parseDays(params.get("days"));
+  const days = parseAnalyticsDays(params.get("days"));
   const analytics = useTicketAnalytics(days);
 
   if (!profile) return null;
