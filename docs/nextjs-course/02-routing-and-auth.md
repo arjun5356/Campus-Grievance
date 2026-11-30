@@ -80,9 +80,9 @@ Next.js never statically caches user-specific HTML at build time.
 
 Server Components cannot write HTTP cookies during render. When a Supabase JWT
 expires and needs refreshing, `@supabase/ssr` relies on `proxy.ts` (running
-before the route renders) to read the request cookies, call `getUser()`, and
-write refreshed cookies onto both the forwarded request and the outgoing
-response.
+before the route renders) to read the request cookies, verify the JWT via
+`getClaims()`, and write refreshed cookies onto both the forwarded request and
+the outgoing response.
 
 `lib/supabase/proxy.ts` also handles coarse route protection:
 
@@ -100,14 +100,15 @@ const PROTECTED_PREFIXES = [
 
 - If `!url || !anonKey`, it passes through immediately so `/setup` remains
   reachable.
-- If `!user` and the path matches `PROTECTED_PREFIXES`, it redirects to
-  `/login?next=<pathname>`.
-- If `user` exists and the path is `/login` or `/register`, it redirects to
+- If `!isAuthenticated` (`!claimsData?.claims?.sub`) and the path matches
+  `PROTECTED_PREFIXES`, it redirects to `/login?next=<pathname>`.
+- If `isAuthenticated` and the path is `/login` or `/register`, it redirects to
   `/dashboard`.
 
-`proxy.ts` only checks `supabase.auth.getUser()`; it does **not** query
-`profiles` or check roles. That keeps every request fast and avoids duplicating
-database logic in the proxy layer.
+`proxy.ts` only verifies the session via `supabase.auth.getClaims()` (verifying
+asymmetric JWTs locally via JWKS and falling back to Auth server verification
+only when needed); it does **not** query `profiles` or check roles. That keeps
+every navigation fast and avoids duplicating database logic in the proxy layer.
 
 ## Server-side session helpers
 
@@ -121,21 +122,23 @@ export const getSession = cache(async (): Promise<SessionResult> => {
   }
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const claims = claimsData?.claims;
 
-  if (!user) return { configured: true, user: null, profile: null };
+  if (!claims?.sub) return { configured: true, user: null, profile: null };
 
   const { data } = await supabase
     .from("profiles")
     .select("*, department:departments(name)")
-    .eq("id", user.id)
+    .eq("id", claims.sub)
     .maybeSingle();
 
   return {
     configured: true,
-    user: { id: user.id, email: user.email ?? null },
+    user: {
+      id: claims.sub,
+      email: typeof claims.email === "string" ? claims.email : null,
+    },
     profile: (data as Profile | null) ?? null,
   };
 });
@@ -143,7 +146,7 @@ export const getSession = cache(async (): Promise<SessionResult> => {
 
 Because `getSession` is wrapped in `cache()`, both `(app)/layout.tsx` and the
 nested `page.tsx` can call `await requireUser()` in the same request while
-executing only one `getUser()` call and one `profiles` query.
+executing only one `getClaims()` call and one `profiles` query.
 
 ### `requireUser` and `requireRole`
 

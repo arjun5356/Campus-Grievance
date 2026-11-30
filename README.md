@@ -9,7 +9,7 @@ same Supabase project:
 
 | Application | Stack | URL | Purpose |
 | --- | --- | --- | --- |
-| `apps/nextjs-app` | Next.js 16 App Router, React 19, Tailwind 4, `@supabase/ssr` | http://localhost:3000 | Original full-stack implementation. Server components, server actions, cookie sessions, privileged account creation. |
+| `apps/nextjs-app` | Next.js 16 App Router, React 19, Tailwind 4, `@supabase/ssr` | https://campus-grievance.vercel.app (local: http://localhost:3000) | Original full-stack implementation. Server components, server actions, cookie sessions, privileged account creation. |
 | `apps/react-app` | Vite, React 19, React Router 7, Tailwind 4, `@supabase/supabase-js` | http://localhost:5173 | Client-side SPA reimplementation of the same product, for comparing frameworks. |
 
 Both apps talk to the **same database, auth users and RLS policies**. A ticket
@@ -187,12 +187,12 @@ repository, each with its own root directory.
 
 ### Next.js project
 
+- Live URL: <https://campus-grievance.vercel.app>
 - Root directory: `apps/nextjs-app`
 - Framework preset: Next.js
 - Build command: `npm run build`
-- Env: all four variables from the Next.js env table
-- Auth URLs: add the production domain to Supabase **Authentication → URL
-  Configuration** (site URL and redirect URLs)
+- Env: all four variables from the Next.js env table (set on **Production & Preview**)
+- Auth URLs: set **Site URL** to `https://campus-grievance.vercel.app` and add `https://campus-grievance.vercel.app/auth/callback` (plus `http://localhost:3000` and `http://localhost:3000/auth/callback` for local development) in Supabase **Authentication → URL Configuration**
 
 ### React project
 
@@ -201,11 +201,11 @@ repository, each with its own root directory.
 - Build command: `npm run build`
 - Output directory: `dist`
 - Env: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
-- SPA routing: rewrite all paths to `/index.html`
+- SPA routing: `apps/react-app/vercel.json` rewrites all paths to `/index.html`
 
 Because the SPA uses hash-free routes, the host must serve `index.html` for
-unknown paths. On Vercel a `vercel.json` rewrite (or the Vite preset's SPA
-handling) covers this.
+unknown paths. `apps/react-app/vercel.json` (alongside the Vite preset's SPA
+handling) covers this on Vercel.
 
 Both projects share one Supabase project, so a single set of migrations and one
 set of users serve both deployments.

@@ -298,7 +298,6 @@ export async function getDashboardStats(): Promise<DashboardStats> {
 export interface SidebarCounts {
   total: number;
   open: number;
-  inProgress: number;
   overdue: number;
 }
 
@@ -306,11 +305,10 @@ export async function getSidebarCounts(): Promise<SidebarCounts> {
   const supabase = requireSupabase();
   const now = new Date().toISOString();
 
-  const [totalResult, openResult, inProgressResult, overdueResult] =
+  const [totalResult, openResult, overdueResult] =
     await Promise.all([
       supabase.from("tickets").select("*", { count: "exact", head: true }),
       countByStatus("open"),
-      countByStatus("in_progress"),
       supabase
         .from("tickets")
         .select("*", { count: "exact", head: true })
@@ -321,7 +319,6 @@ export async function getSidebarCounts(): Promise<SidebarCounts> {
   return {
     total: totalResult.count ?? 0,
     open: openResult.count ?? 0,
-    inProgress: inProgressResult.count ?? 0,
     overdue: overdueResult.count ?? 0,
   };
 }

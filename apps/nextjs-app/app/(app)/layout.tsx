@@ -16,7 +16,6 @@ export default async function AppLayout({
     getSidebarCounts().catch(() => ({
       total: 0,
       open: 0,
-      inProgress: 0,
       overdue: 0,
     })),
   ]);

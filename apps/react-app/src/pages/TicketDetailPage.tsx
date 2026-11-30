@@ -254,6 +254,7 @@ export default function TicketDetailPage() {
           </Panel>
 
           <TicketActionsPanel
+            key={`${data.id}-${data.priority}-${data.assigned_to ?? "none"}-${data.department_id ?? "none"}-${data.status}`}
             ticket={data}
             actions={actions}
             role={profile.role}

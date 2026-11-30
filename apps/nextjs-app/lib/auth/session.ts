@@ -20,21 +20,23 @@ export const getSession = cache(async (): Promise<SessionResult> => {
   }
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const claims = claimsData?.claims;
 
-  if (!user) return { configured: true, user: null, profile: null };
+  if (!claims?.sub) return { configured: true, user: null, profile: null };
 
   const { data } = await supabase
     .from("profiles")
     .select("*, department:departments(name)")
-    .eq("id", user.id)
+    .eq("id", claims.sub)
     .maybeSingle();
 
   return {
     configured: true,
-    user: { id: user.id, email: user.email ?? null },
+    user: {
+      id: claims.sub,
+      email: typeof claims.email === "string" ? claims.email : null,
+    },
     profile: (data as Profile | null) ?? null,
   };
 });

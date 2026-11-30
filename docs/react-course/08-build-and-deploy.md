@@ -59,8 +59,8 @@ React Router uses the History API, so `/tickets/abc` is a real URL with no file
 behind it. The host must serve `index.html` for unknown paths, otherwise a
 refresh on a deep link returns 404.
 
-On Vercel, the Vite framework preset handles this. If you configure the project
-manually, add a rewrite:
+On Vercel, `apps/react-app/vercel.json` commits the SPA rewrite explicitly
+alongside the Vite framework preset:
 
 ```json
 {
@@ -100,10 +100,13 @@ build inlines them into public JavaScript.
 
 In the Supabase dashboard, under **Authentication → URL Configuration**:
 
-- **Site URL**: the React deployment URL, for example
-  `https://campus-ops-react.vercel.app`
-- **Redirect URLs**: add the same origin, plus `http://localhost:5173` for local
-  development, and the Next.js origins if both apps share the project.
+- **Site URL**: the primary production URL (for example,
+  `https://campus-grievance.vercel.app` if Next.js is primary, or your React
+  Vercel URL if deployed standalone)
+- **Redirect URLs**: add your React origin, `http://localhost:5173` for local
+  development, and `https://campus-grievance.vercel.app` (plus
+  `/auth/callback` and `http://localhost:3000`) when sharing the Supabase
+  project with the Next.js app.
 
 Email confirmation links and password recovery redirects must be allow-listed,
 or Supabase will refuse to send the user back to the app.

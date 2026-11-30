@@ -31,7 +31,7 @@ export interface ReferenceData {
   locations: Location[];
 }
 
-export async function getReferenceData(): Promise<ReferenceData> {
+export const getReferenceData = cache(async (): Promise<ReferenceData> => {
   const supabase = await createClient();
   const [departments, categories, locations] = await Promise.all([
     supabase
@@ -57,7 +57,7 @@ export async function getReferenceData(): Promise<ReferenceData> {
     categories: (categories.data ?? []) as unknown as Category[],
     locations: (locations.data ?? []) as Location[],
   };
-}
+});
 
 export interface TicketFilters {
   page?: number;
@@ -326,7 +326,6 @@ export async function getDashboardStats(): Promise<DashboardStats> {
 export interface SidebarCounts {
   total: number;
   open: number;
-  inProgress: number;
   overdue: number;
 }
 
@@ -334,10 +333,9 @@ export async function getSidebarCounts(): Promise<SidebarCounts> {
   const supabase = await createClient();
   const now = new Date().toISOString();
 
-  const [totalResult, open, inProgress, overdueResult] = await Promise.all([
+  const [totalResult, open, overdueResult] = await Promise.all([
     supabase.from("tickets").select("*", { count: "exact", head: true }),
     countByStatus("open"),
-    countByStatus("in_progress"),
     supabase
       .from("tickets")
       .select("*", { count: "exact", head: true })
@@ -348,7 +346,6 @@ export async function getSidebarCounts(): Promise<SidebarCounts> {
   return {
     total: totalResult.count ?? 0,
     open,
-    inProgress,
     overdue: overdueResult.count ?? 0,
   };
 }

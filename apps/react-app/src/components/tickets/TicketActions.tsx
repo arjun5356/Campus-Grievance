@@ -49,9 +49,9 @@ export function TicketActionsPanel({
 }) {
   const [pending, setPending] = useState<string | null>(null);
   const [resolutionNote, setResolutionNote] = useState("");
-  const [priority, setPriority] = useState<TicketPriority | "">("");
-  const [assignee, setAssignee] = useState("");
-  const [departmentId, setDepartmentId] = useState("");
+  const [priority, setPriority] = useState<TicketPriority>(ticket.priority);
+  const [assignee, setAssignee] = useState(ticket.assigned_to ?? "");
+  const [departmentId, setDepartmentId] = useState(ticket.department_id ?? "");
   const [adminStatus, setAdminStatus] = useState<TicketStatus | "">("");
   const [adminNote, setAdminNote] = useState("");
 
@@ -234,7 +234,7 @@ export function TicketActionsPanel({
             >
               <Select
                 id="priority"
-                value={priority || ticket.priority}
+                value={priority}
                 onChange={(event) =>
                   setPriority(event.target.value as TicketPriority)
                 }
@@ -253,8 +253,7 @@ export function TicketActionsPanel({
               onClick={() =>
                 run(
                   "priority",
-                  () =>
-                    setPriorityAction(ticket.id, priority || ticket.priority),
+                  () => setPriorityAction(ticket.id, priority),
                   "Priority updated.",
                 )
               }
@@ -277,9 +276,9 @@ export function TicketActionsPanel({
             >
               <Select
                 id="staff_id"
-                value={assignee || ticket.assigned_to || ""}
+                value={assignee}
                 onChange={(event) => setAssignee(event.target.value)}
-                disabled={departmentStaff.length === 0}
+                disabled={departmentStaff.length === 0 && !ticket.assigned_to}
               >
                 <option value="">Unassigned</option>
                 {departmentStaff.map((member) => (
@@ -292,15 +291,14 @@ export function TicketActionsPanel({
             <Button
               size="sm"
               className="mt-2"
-              disabled={pending !== null || departmentStaff.length === 0}
+              disabled={
+                pending !== null ||
+                (departmentStaff.length === 0 && !ticket.assigned_to)
+              }
               onClick={() =>
                 run(
                   "assign",
-                  () =>
-                    assignTicket(
-                      ticket.id,
-                      assignee || ticket.assigned_to || null,
-                    ),
+                  () => assignTicket(ticket.id, assignee || null),
                   "Assignee updated.",
                 )
               }
@@ -319,7 +317,7 @@ export function TicketActionsPanel({
             >
               <Select
                 id="department_id"
-                value={departmentId || ticket.department_id || ""}
+                value={departmentId}
                 onChange={(event) => setDepartmentId(event.target.value)}
                 required
               >
@@ -338,14 +336,13 @@ export function TicketActionsPanel({
               className="mt-2"
               disabled={pending !== null}
               onClick={() => {
-                const target = departmentId || ticket.department_id;
-                if (!target) {
+                if (!departmentId) {
                   onError("Select a department first.");
                   return;
                 }
                 void run(
                   "department",
-                  () => reassignDepartment(ticket.id, target),
+                  () => reassignDepartment(ticket.id, departmentId),
                   "Department updated.",
                 );
               }}

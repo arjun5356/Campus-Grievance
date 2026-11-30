@@ -188,20 +188,22 @@ Design decisions:
 - **Stable key.** The key encodes the query parameters, for example
   `tickets:{"page":2,"status":"open"}`. Changing filters produces a new key and
   a new request.
-- **Keyed result.** The stored result carries the key it belongs to. When the
-  key changes, `current` is null immediately, so the UI shows a loading state
-  instead of stale rows from the previous filter.
+- **In-memory SWR cache.** Completed responses are stored in a module-level
+  `Map` keyed by `key`. Revisiting a previously loaded screen renders cached data
+  immediately while a background fetch updates it silently; `clearQueryCache()`
+  wipes the cache on sign-in, sign-out, or user switch.
+- **Keyed result.** Fresh results carry the `requestKey` (`${key}:${version}`)
+  they belong to, preventing stale responses from overwriting newer filters.
 - **Refetch counter.** `refetch()` increments `version`, which changes
-  `requestKey` and re-runs the effect. No separate mutation cache is needed.
+  `requestKey` and re-runs the effect after a mutation.
 - **Latest loader.** The loader is kept in a ref and updated every render, so
   the effect depends only on the key. Inline arrow functions do not cause
   infinite loops.
 - **Cancellation flag.** Late responses after unmount or a key change are
   ignored.
 
-This is deliberately simpler than TanStack Query. It demonstrates the mechanics
-without hiding them. The trade-off is no deduplication across components and no
-background revalidation; for this app each screen owns its data.
+This gives instant repeat navigations while keeping the implementation tiny and
+transparent compared to TanStack Query.
 
 ## Query hooks
 

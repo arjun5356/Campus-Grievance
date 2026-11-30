@@ -83,7 +83,6 @@ export function AppShell() {
   const counts = countsQuery.data ?? {
     total: 0,
     open: 0,
-    inProgress: 0,
     overdue: 0,
   };
 
@@ -260,6 +259,7 @@ export function AppShell() {
               <div className="relative">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
                 <input
+                  key={searchParams.get("q") ?? ""}
                   ref={searchRef}
                   id="global-command-search"
                   type="search"

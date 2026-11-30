@@ -59,8 +59,8 @@ Create a dedicated Vercel project for the Next.js app (separate from
 | Install command | `npm install` |
 | Node version | 20 or newer |
 
-Configure all environment variables in Vercel (**Production**, **Preview**, and
-**Development**):
+Configure all environment variables in Vercel (select **Production & Preview** in
+Vercel's Environment dropdown):
 
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
@@ -76,12 +76,12 @@ they do not have the `NEXT_PUBLIC_` prefix.
 
 In the Supabase dashboard, under **Authentication → URL Configuration**:
 
-- **Site URL**: your primary production URL (for example,
-  `https://campus-ops.vercel.app`)
-- **Redirect URLs**: add your Next.js production origin,
-  `https://<your-domain>/auth/callback`, `http://localhost:3000`,
-  `http://localhost:3000/auth/callback`, plus the React app origins if both
-  apps share the Supabase project.
+- **Site URL**: the Next.js production URL (`https://campus-grievance.vercel.app`)
+- **Redirect URLs**: add `https://campus-grievance.vercel.app`,
+  `https://campus-grievance.vercel.app/auth/callback`,
+  `https://campus-grievance-*.vercel.app/**` (optional for preview deploys),
+  `http://localhost:3000`, `http://localhost:3000/auth/callback`, plus the React
+  app origins if both apps share the Supabase project.
 
 `signUp` passes `emailRedirectTo: "${origin}/auth/callback"`, so `/auth/callback`
 must be allow-listed for email confirmation links to exchange the PKCE code.

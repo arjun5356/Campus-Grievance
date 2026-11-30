@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -13,6 +14,7 @@ import {
 } from "@/services/auth";
 import { supabase } from "@/services/supabase";
 import { AuthContext, type AuthContextValue } from "@/context/auth-context";
+import { clearQueryCache } from "@/hooks/useQuery";
 import type { Profile } from "@/types";
 
 function requireClient() {
@@ -28,6 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(Boolean(supabase));
+  const lastUserIdRef = useRef<string | null>(null);
 
   const loadProfile = useCallback(async (userId: string) => {
     try {
@@ -49,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .getSession()
       .then(async ({ data }) => {
         if (!active) return;
+        lastUserIdRef.current = data.session?.user?.id ?? null;
         setSession(data.session);
         if (data.session?.user) {
           await loadProfile(data.session.user.id);
@@ -61,8 +65,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
+      if (event === "INITIAL_SESSION") return;
+
+      const nextUserId = nextSession?.user?.id ?? null;
+      if (lastUserIdRef.current !== nextUserId) {
+        clearQueryCache();
+        lastUserIdRef.current = nextUserId;
+      }
+
       setSession(nextSession);
 
       if (!nextSession?.user) {
@@ -88,7 +100,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadProfile]);
 
   const signIn = useCallback(async (email: string, password: string) => {
+    clearQueryCache();
     const result = await signInWithPassword(email, password);
+    lastUserIdRef.current = result.profile.id;
     setProfile(result.profile);
     const { data } = await requireClient().auth.getSession();
     setSession(data.session);
@@ -105,6 +119,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await signOutService();
+    clearQueryCache();
+    lastUserIdRef.current = null;
     setProfile(null);
     setSession(null);
   }, []);

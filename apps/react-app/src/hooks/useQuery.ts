@@ -12,9 +12,16 @@ interface Result<T> {
   error: string | null;
 }
 
+const queryCache = new Map<string, unknown>();
+
+export function clearQueryCache() {
+  queryCache.clear();
+}
+
 /**
  * Small data-fetching hook built on useEffect. A stable key controls when the
- * loader runs; `refetch` forces a fresh request after a mutation.
+ * loader runs and indexes an in-memory stale-while-revalidate cache; `refetch`
+ * forces a fresh request after a mutation.
  */
 export function useQuery<T>(
   key: string,
@@ -40,13 +47,14 @@ export function useQuery<T>(
     loaderRef
       .current()
       .then((data) => {
+        queryCache.set(key, data);
         if (!cancelled) setResult({ key: requestKey, data, error: null });
       })
       .catch((error: unknown) => {
         if (!cancelled) {
           setResult({
             key: requestKey,
-            data: null,
+            data: queryCache.has(key) ? (queryCache.get(key) as T) : null,
             error:
               error instanceof Error
                 ? error.message
@@ -58,11 +66,16 @@ export function useQuery<T>(
     return () => {
       cancelled = true;
     };
-  }, [requestKey, enabled]);
+  }, [key, requestKey, enabled]);
 
   const refetch = useCallback(() => setVersion((value) => value + 1), []);
 
-  const current = result?.key === requestKey ? result : null;
+  const cached: Result<T> | null =
+    enabled && queryCache.has(key)
+      ? { key: requestKey, data: queryCache.get(key) as T, error: null }
+      : null;
+
+  const current = result?.key === requestKey ? result : cached;
 
   return {
     data: current?.data ?? null,

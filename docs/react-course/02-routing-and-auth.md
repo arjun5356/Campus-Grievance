@@ -57,7 +57,7 @@ so an unauthenticated visitor is sent to `/login` rather than to `/dashboard`.
 
 ### Layout routes
 
-- `AppShell` provides the sidebar, header and mobile drawer.
+- `AppShell` provides the horizontal top navigation bar, global search, and mobile drawer.
 - `AuthShell` centers the login and register cards and shows the product name.
 - `ProtectedRoute` is not visual, apart from loading and error states.
 
@@ -171,9 +171,9 @@ them a page full of errors.
 | | | SLA policies |
 | | | Profile |
 
-The sidebar uses `NavLink`, so the active route is styled automatically. On
-small screens it becomes a drawer with a backdrop button that closes it. The
-drawer state is local; no global UI store is needed.
+The top navigation bar uses `NavLink`, so the active route is styled
+automatically. On small screens it opens a mobile drawer with a backdrop button
+that closes it. The drawer state is local; no global UI store is needed.
 
 Signing out calls `supabase.auth.signOut()`, clears local state and replaces the
 history entry with `/login`, so the back button does not return to a protected
