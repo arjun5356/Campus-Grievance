@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #fafafa;
+  --color-sidebar: #f7f7f8;
+  --color-surface: #ffffff;
+  --color-ink: #111827;
+  --color-ink-soft: #374151;
+  --color-muted: #6b7280;
+  --color-faint: #9ca3af;
+  --color-line: #e5e7eb;
+  --color-line-strong: #d1d5db;
+  --color-accent: #f26419;
+  --color-accent-hover: #d9530f;
+  --color-accent-soft: #fff5ef;
+  --color-accent-line: #fed7aa;
+  --color-positive: #027a48;
+  --color-positive-soft: #ecfdf3;
+  --color-positive-dot: #12b76a;
+  --color-warn: #b54708;
+  --color-warn-soft: #fffaeb;
+  --color-warn-dot: #f79009;
+  --color-danger: #b42318;
+  --color-danger-soft: #fef2f2;
+  --color-danger-dot: #f04438;
+
+  --font-sans: "Poppins", ui-sans-serif, -apple-system, "Segoe UI", Roboto,
+    sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas,
+    monospace;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-canvas text-ink antialiased;
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    letter-spacing: -0.02em;
+    font-weight: 600;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+  }
+
+  ::selection {
+    background: #fed7aa;
+    color: #111827;
+  }
+
+  table {
+    border-collapse: collapse;
+  }
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums;
+}
