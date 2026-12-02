@@ -17,12 +17,42 @@ function isProtected(pathname: string) {
   );
 }
 
+function redirectTo(request: NextRequest, pathname: string, nextTarget?: string) {
+  const redirectUrl = request.nextUrl.clone();
+  redirectUrl.pathname = pathname;
+  redirectUrl.search = "";
+  if (nextTarget) redirectUrl.searchParams.set("next", nextTarget);
+  return NextResponse.redirect(redirectUrl);
+}
+
 export async function updateSession(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   // The setup screen stays reachable before Supabase is configured.
   if (!url || !anonKey) {
+    return NextResponse.next({ request });
+  }
+
+  const { pathname, search } = request.nextUrl;
+
+  if (pathname === "/setup") {
+    return redirectTo(request, "/");
+  }
+
+  // Fast path: without a Supabase cookie there is no session to verify or
+  // refresh, avoiding client creation and extra server renders on public hits.
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.startsWith("sb-"));
+
+  if (!hasAuthCookie) {
+    if (pathname === "/") {
+      return redirectTo(request, "/login");
+    }
+    if (isProtected(pathname)) {
+      return redirectTo(request, "/login", `${pathname}${search}`);
+    }
     return NextResponse.next({ request });
   }
 
@@ -48,21 +78,16 @@ export async function updateSession(request: NextRequest) {
   const { data: claimsData } = await supabase.auth.getClaims();
   const isAuthenticated = Boolean(claimsData?.claims?.sub);
 
-  const { pathname } = request.nextUrl;
+  if (pathname === "/") {
+    return redirectTo(request, isAuthenticated ? "/dashboard" : "/login");
+  }
 
   if (!isAuthenticated && isProtected(pathname)) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/login";
-    redirectUrl.search = "";
-    redirectUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(redirectUrl);
+    return redirectTo(request, "/login", `${pathname}${search}`);
   }
 
   if (isAuthenticated && (pathname === "/login" || pathname === "/register")) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/dashboard";
-    redirectUrl.search = "";
-    return NextResponse.redirect(redirectUrl);
+    return redirectTo(request, "/dashboard");
   }
 
   return response;

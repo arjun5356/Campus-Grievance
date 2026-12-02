@@ -10,6 +10,9 @@ import type { Department } from "@/lib/types";
 export function CreateUserForm({ departments }: { departments: Department[] }) {
   const [state, action] = useActionState(createManagedUser, null);
   const [role, setRole] = useState<"staff" | "admin">("staff");
+  const preservedName = state?.values?.full_name ?? "";
+  const preservedEmail = state?.values?.email ?? "";
+  const preservedDepartment = state?.values?.department_id ?? "";
 
   return (
     <form action={action} className="space-y-4">
@@ -22,7 +25,15 @@ export function CreateUserForm({ departments }: { departments: Department[] }) {
           required
           error={state?.fieldErrors?.full_name}
         >
-          <Input id="full_name" name="full_name" maxLength={80} required />
+          <Input
+            key={`create-name-${preservedName}`}
+            id="full_name"
+            name="full_name"
+            autoComplete="name"
+            defaultValue={preservedName}
+            maxLength={80}
+            required
+          />
         </Field>
 
         <Field
@@ -31,7 +42,15 @@ export function CreateUserForm({ departments }: { departments: Department[] }) {
           required
           error={state?.fieldErrors?.email}
         >
-          <Input id="email" name="email" type="email" required />
+          <Input
+            key={`create-email-${preservedEmail}`}
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            defaultValue={preservedEmail}
+            required
+          />
         </Field>
 
         <Field
@@ -77,7 +96,13 @@ export function CreateUserForm({ departments }: { departments: Department[] }) {
           hint="Staff can only see tickets routed to their own department."
           error={state?.fieldErrors?.department_id}
         >
-          <Select id="department_id" name="department_id" defaultValue="" required>
+          <Select
+            key={`create-dept-${preservedDepartment}`}
+            id="department_id"
+            name="department_id"
+            defaultValue={preservedDepartment}
+            required
+          >
             <option value="">Select department</option>
             {departments
               .filter((department) => department.is_active)

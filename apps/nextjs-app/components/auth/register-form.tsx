@@ -6,25 +6,28 @@ import { SubmitButton } from "@/components/ui/action-form";
 import { Alert } from "@/components/ui/empty-state";
 import { Field, Input } from "@/components/ui/field";
 
-export function RegisterForm() {
+export function RegisterForm({
+  allowedDomain,
+}: {
+  allowedDomain?: string | null;
+}) {
   const [state, action] = useActionState(signUp, null);
+  const preservedName = state?.values?.full_name ?? "";
+  const preservedEmail = state?.values?.email ?? "";
 
   if (state?.success) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-3">
         <Alert tone="success">{state.success}</Alert>
-        <a
-          href="/login"
-          className="text-[13px] font-medium text-accent underline-offset-2 hover:underline"
-        >
-          Return to sign in
-        </a>
+        <p className="text-[12px] leading-5 text-muted">
+          Check your inbox and spam folder for the confirmation link before signing in.
+        </p>
       </div>
     );
   }
 
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} className="space-y-3.5">
       {state?.error && <Alert>{state.error}</Alert>}
 
       <Field
@@ -34,9 +37,11 @@ export function RegisterForm() {
         error={state?.fieldErrors?.full_name}
       >
         <Input
+          key={`register-name-${preservedName}`}
           id="full_name"
           name="full_name"
           autoComplete="name"
+          defaultValue={preservedName}
           placeholder="As it appears on your ID card"
           required
         />
@@ -46,15 +51,21 @@ export function RegisterForm() {
         label="Email address"
         htmlFor="email"
         required
-        hint="Use your college email address."
+        hint={
+          allowedDomain
+            ? `Use your @${allowedDomain} email address.`
+            : "Use the email address you want to sign in with."
+        }
         error={state?.fieldErrors?.email}
       >
         <Input
+          key={`register-email-${preservedEmail}`}
           id="email"
           name="email"
           type="email"
           autoComplete="email"
-          placeholder="you@college.edu"
+          defaultValue={preservedEmail}
+          placeholder={allowedDomain ? `you@${allowedDomain}` : "you@college.edu"}
           required
         />
       </Field>

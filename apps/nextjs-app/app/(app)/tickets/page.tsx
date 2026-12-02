@@ -18,13 +18,13 @@ export default async function TicketsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { profile } = await requireUser();
   const params = await searchParams;
   const value = (key: string) =>
     typeof params[key] === "string" ? (params[key] as string) : undefined;
 
+  const isMine = value("mine") === "1";
   const page = Number(value("page") ?? "1") || 1;
-  const filters = {
+  const baseFilters = {
     page,
     status: value("status"),
     category: value("category"),
@@ -32,14 +32,17 @@ export default async function TicketsPage({
     department: value("department"),
     search: value("q"),
     sla: value("sla"),
-    mine: value("mine") === "1",
-    userId: profile.id,
+    mine: isMine,
   };
 
-  const [result, reference] = await Promise.all([
-    listTickets(filters),
+  const [{ profile }, reference, prefetchedResult] = await Promise.all([
+    requireUser(),
     getReferenceData(),
+    isMine ? Promise.resolve(null) : listTickets(baseFilters),
   ]);
+
+  const filters = { ...baseFilters, userId: profile.id };
+  const result = prefetchedResult ?? (await listTickets(filters));
 
   const copy =
     profile.role === "student"
@@ -62,7 +65,7 @@ export default async function TicketsPage({
 
   const tabs = [
     {
-      label: "All Type",
+      label: "All Tickets",
       href: "/tickets",
       active: !filters.status && !filters.sla && !filters.mine && !filters.department,
       icon: Inbox,
@@ -110,9 +113,13 @@ export default async function TicketsPage({
         description={copy.description}
         actions={
           profile.role !== "admin" ? (
-            <Link href="/tickets/new" className={buttonClass("primary", "md")}>
+            <Link
+              href="/tickets/new"
+              prefetch={false}
+              className={buttonClass("primary", "md")}
+            >
               <Plus className="h-4 w-4" />
-              Create Ticket
+              New ticket
             </Link>
           ) : undefined
         }
@@ -129,6 +136,7 @@ export default async function TicketsPage({
             <Link
               key={tab.label}
               href={tab.href}
+              prefetch={false}
               className={cn(
                 "inline-flex shrink-0 items-center gap-1.5 border-b-2 pb-2.5 text-[13px] transition-colors",
                 tab.active

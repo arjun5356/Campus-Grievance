@@ -80,18 +80,26 @@ export async function addComment(
 ): Promise<ActionState> {
   const { user, profile } = await requireUser();
   const ticketId = formString(formData, "ticket_id");
+  const rawBody = formString(formData, "body");
+  const isInternal = formBoolean(formData, "is_internal");
 
   const parsed = commentSchema.safeParse({
-    body: formString(formData, "body"),
-    is_internal: formBoolean(formData, "is_internal"),
+    body: rawBody,
+    is_internal: isInternal,
   });
 
   if (!parsed.success) {
-    return { error: fieldErrors(parsed.error).body ?? "Write a comment." };
+    return {
+      error: fieldErrors(parsed.error).body ?? "Write a comment.",
+      values: { body: rawBody },
+    };
   }
 
   if (parsed.data.is_internal && profile.role === "student") {
-    return { error: "Internal notes are limited to staff and administrators." };
+    return {
+      error: "Internal notes are limited to staff and administrators.",
+      values: { body: rawBody },
+    };
   }
 
   const supabase = await createClient();
@@ -102,7 +110,7 @@ export async function addComment(
     is_internal: parsed.data.is_internal,
   });
 
-  if (error) return { error: describeDbError(error) };
+  if (error) return { error: describeDbError(error), values: { body: rawBody } };
 
   revalidateTicket(ticketId);
   return { success: "Comment added." };

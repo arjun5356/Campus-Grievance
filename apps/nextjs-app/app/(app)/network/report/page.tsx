@@ -10,8 +10,10 @@ import { MeasurementForm } from "@/components/network/measurement-form";
 export const metadata: Metadata = { title: "Report network quality" };
 
 export default async function NetworkReportPage() {
-  await requireUser();
-  const reference = await getReferenceData();
+  const [, reference] = await Promise.all([
+    requireUser(),
+    getReferenceData(),
+  ]);
 
   return (
     <>
@@ -19,7 +21,11 @@ export default async function NetworkReportPage() {
         title="Report network quality"
         description="Submit a speed test result from a specific campus location. Reports are averaged with others to build the campus network picture."
         actions={
-          <Link href="/network" className={buttonClass("secondary", "sm")}>
+          <Link
+            href="/network"
+            prefetch={false}
+            className={buttonClass("secondary", "sm")}
+          >
             Back to network health
           </Link>
         }

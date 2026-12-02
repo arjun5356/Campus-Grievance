@@ -1,7 +1,8 @@
 "use client";
 
+import { useActionState } from "react";
 import { addComment } from "@/app/(app)/tickets/actions";
-import { ActionForm, SubmitButton } from "@/components/ui/action-form";
+import { SubmitButton } from "@/components/ui/action-form";
 import { Textarea } from "@/components/ui/field";
 
 export function CommentForm({
@@ -11,16 +12,18 @@ export function CommentForm({
   ticketId: string;
   canInternal: boolean;
 }) {
+  const [state, action] = useActionState(addComment, null);
+  const preservedBody = state?.values?.body ?? "";
+
   return (
-    <ActionForm
-      action={addComment}
-      hidden={{ ticket_id: ticketId }}
-      className="space-y-2 border-t border-line px-4 py-3"
-    >
+    <form action={action} className="space-y-2 border-t border-line px-4 py-3">
+      <input type="hidden" name="ticket_id" value={ticketId} />
       <Textarea
+        key={`comment-${preservedBody}-${state?.success ?? ""}`}
         name="body"
         rows={3}
         maxLength={5000}
+        defaultValue={preservedBody}
         placeholder="Add an update or ask a question…"
         aria-label="Comment"
         required
@@ -44,6 +47,16 @@ export function CommentForm({
           Add comment
         </SubmitButton>
       </div>
-    </ActionForm>
+      {state?.error && (
+        <p role="alert" className="text-[11.5px] leading-4 text-danger">
+          {state.error}
+        </p>
+      )}
+      {state?.success && (
+        <p role="status" className="text-[11.5px] leading-4 text-positive">
+          {state.success}
+        </p>
+      )}
+    </form>
   );
 }

@@ -14,6 +14,8 @@ import type {
 } from "@/lib/types";
 
 const ACTIVE_STATUSES = ["open", "assigned", "in_progress"] as const;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const TICKET_LIST_SELECT = `
   id, ticket_number, title, status, priority, category_id, department_id, location_id,
@@ -82,7 +84,10 @@ export async function listTickets(
   filters: TicketFilters,
 ): Promise<TicketListResult> {
   const supabase = await createClient();
-  const page = Math.max(1, filters.page ?? 1);
+  const page = Math.max(
+    1,
+    filters.page && Number.isFinite(filters.page) ? Math.floor(filters.page) : 1,
+  );
   const from = (page - 1) * PAGE_SIZE;
 
   let query = supabase
@@ -144,8 +149,8 @@ export const getTicket = cache(async function getTicket(
   id: string,
 ): Promise<TicketDetail | null> {
   // Called from generateMetadata before route guards run, so it must not throw
-  // while Supabase is still unconfigured.
-  if (!supabaseConfigured()) return null;
+  // while Supabase is still unconfigured or for malformed UUIDs.
+  if (!supabaseConfigured() || !UUID_RE.test(id)) return null;
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -166,6 +171,7 @@ export const getTicket = cache(async function getTicket(
 });
 
 export async function getTicketComments(id: string): Promise<TicketComment[]> {
+  if (!UUID_RE.test(id)) return [];
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("ticket_comments")
@@ -178,6 +184,7 @@ export async function getTicketComments(id: string): Promise<TicketComment[]> {
 }
 
 export async function getTicketEvents(id: string): Promise<TicketEvent[]> {
+  if (!UUID_RE.test(id)) return [];
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("ticket_events")
@@ -190,6 +197,7 @@ export async function getTicketEvents(id: string): Promise<TicketEvent[]> {
 }
 
 export async function getDepartmentStaff(departmentId: string) {
+  if (!UUID_RE.test(departmentId)) return [];
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("profiles")
@@ -256,42 +264,64 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   const now = new Date().toISOString();
   const since = new Date(Date.now() - 30 * 86400000).toISOString();
 
-  const [
-    open,
-    assigned,
-    inProgress,
-    unassignedResult,
-    overdueResult,
-    resolvedLast30Result,
-    completed,
-  ] = await Promise.all([
-    countByStatus("open"),
-    countByStatus("assigned"),
-    countByStatus("in_progress"),
+  const [activeResult, completed] = await Promise.all([
     supabase
       .from("tickets")
-      .select("*", { count: "exact", head: true })
-      .is("department_id", null)
-      .eq("status", "open"),
+      .select("status, department_id, sla_due_at", { count: "exact" })
+      .in("status", [...ACTIVE_STATUSES])
+      .limit(1000),
     supabase
       .from("tickets")
-      .select("*", { count: "exact", head: true })
-      .lt("sla_due_at", now)
-      .in("status", [...ACTIVE_STATUSES]),
-    supabase
-      .from("tickets")
-      .select("*", { count: "exact", head: true })
-      .not("resolved_at", "is", null)
-      .gte("resolved_at", since),
-    supabase
-      .from("tickets")
-      .select("created_at, resolved_at, closed_at, sla_due_at")
+      .select("created_at, resolved_at, closed_at, sla_due_at", { count: "exact" })
       .not("resolved_at", "is", null)
       .gte("resolved_at", since)
       .limit(500),
   ]);
 
+  if (activeResult.error) throw new Error(activeResult.error.message);
   if (completed.error) throw new Error(completed.error.message);
+
+  let open = 0;
+  let assigned = 0;
+  let inProgress = 0;
+  let unassigned = 0;
+  let overdue = 0;
+
+  const activeRows = activeResult.data ?? [];
+  if ((activeResult.count ?? activeRows.length) <= activeRows.length) {
+    for (const row of activeRows) {
+      if (row.status === "open") {
+        open += 1;
+        if (row.department_id === null) unassigned += 1;
+      } else if (row.status === "assigned") {
+        assigned += 1;
+      } else if (row.status === "in_progress") {
+        inProgress += 1;
+      }
+      if (row.sla_due_at < now) overdue += 1;
+    }
+  } else {
+    const [o, a, p, u, ov] = await Promise.all([
+      countByStatus("open"),
+      countByStatus("assigned"),
+      countByStatus("in_progress"),
+      supabase
+        .from("tickets")
+        .select("*", { count: "exact", head: true })
+        .is("department_id", null)
+        .eq("status", "open"),
+      supabase
+        .from("tickets")
+        .select("*", { count: "exact", head: true })
+        .lt("sla_due_at", now)
+        .in("status", [...ACTIVE_STATUSES]),
+    ]);
+    open = o;
+    assigned = a;
+    inProgress = p;
+    unassigned = u.count ?? 0;
+    overdue = ov.count ?? 0;
+  }
 
   const completedRows = (completed.data ?? []) as Array<{
     created_at: string;
@@ -310,9 +340,9 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     open,
     assigned,
     inProgress,
-    unassigned: unassignedResult.count ?? 0,
-    overdue: overdueResult.count ?? 0,
-    resolvedLast30: resolvedLast30Result.count ?? 0,
+    unassigned,
+    overdue,
+    resolvedLast30: completed.count ?? completedRows.length,
     avgResolutionHours:
       resolutionSamples.length > 0
         ? resolutionSamples.reduce((sum, value) => sum + value, 0) /
@@ -329,24 +359,45 @@ export interface SidebarCounts {
   overdue: number;
 }
 
-export async function getSidebarCounts(): Promise<SidebarCounts> {
+export const getSidebarCounts = cache(async (): Promise<SidebarCounts> => {
   const supabase = await createClient();
   const now = new Date().toISOString();
 
-  const [totalResult, open, overdueResult] = await Promise.all([
+  const [totalResult, activeResult] = await Promise.all([
     supabase.from("tickets").select("*", { count: "exact", head: true }),
-    countByStatus("open"),
     supabase
       .from("tickets")
-      .select("*", { count: "exact", head: true })
-      .lt("sla_due_at", now)
-      .in("status", [...ACTIVE_STATUSES]),
+      .select("status, sla_due_at", { count: "exact" })
+      .in("status", [...ACTIVE_STATUSES])
+      .limit(1000),
   ]);
+
+  const activeRows = activeResult.data ?? [];
+  let open = 0;
+  let overdue = 0;
+
+  if (!activeResult.error && (activeResult.count ?? activeRows.length) <= activeRows.length) {
+    for (const row of activeRows) {
+      if (row.status === "open") open += 1;
+      if (row.sla_due_at < now) overdue += 1;
+    }
+  } else {
+    const [openCount, overdueResult] = await Promise.all([
+      countByStatus("open"),
+      supabase
+        .from("tickets")
+        .select("*", { count: "exact", head: true })
+        .lt("sla_due_at", now)
+        .in("status", [...ACTIVE_STATUSES]),
+    ]);
+    open = openCount;
+    overdue = overdueResult.count ?? 0;
+  }
 
   return {
     total: totalResult.count ?? 0,
     open,
-    overdue: overdueResult.count ?? 0,
+    overdue,
   };
-}
+});
 

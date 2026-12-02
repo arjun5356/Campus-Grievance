@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 
@@ -9,10 +10,10 @@ export function supabaseConfigured(): boolean {
 }
 
 /**
- * Request-scoped Supabase client. Every query runs as the signed-in user and
- * is therefore subject to row level security.
+ * Request-scoped Supabase client cached per render/action invocation.
+ * Every query runs as the signed-in user and is subject to row level security.
  */
-export async function createClient() {
+export const createClient = cache(async function createClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -41,4 +42,4 @@ export async function createClient() {
       },
     },
   });
-}
+});

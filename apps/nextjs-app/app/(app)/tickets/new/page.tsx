@@ -7,19 +7,25 @@ import { Panel } from "@/components/ui/panel";
 import { buttonClass } from "@/components/ui/button";
 import { TicketForm } from "@/components/tickets/ticket-form";
 
-export const metadata: Metadata = { title: "New complaint" };
+export const metadata: Metadata = { title: "New ticket" };
 
 export default async function NewTicketPage() {
-  await requireRole(["student", "staff"]);
-  const reference = await getReferenceData();
+  const [, reference] = await Promise.all([
+    requireRole(["student", "staff"]),
+    getReferenceData(),
+  ]);
 
   return (
     <>
       <PageHeader
-        title="New complaint"
+        title="New ticket"
         description="Report a maintenance, IT, hostel or academic issue. The ticket is routed to the responsible department automatically."
         actions={
-          <Link href="/tickets" className={buttonClass("secondary", "sm")}>
+          <Link
+            href="/tickets"
+            prefetch={false}
+            className={buttonClass("secondary", "sm")}
+          >
             Cancel
           </Link>
         }

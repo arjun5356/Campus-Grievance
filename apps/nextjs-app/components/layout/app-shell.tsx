@@ -111,6 +111,7 @@ export function AppShell({
   ];
 
   const isAdminRoute = pathname.startsWith("/admin");
+  const warmRoute = (href: string) => router.prefetch(href);
 
   return (
     <div className="min-h-screen bg-canvas">
@@ -134,6 +135,8 @@ export function AppShell({
               </button>
               <Link
                 href="/dashboard"
+                prefetch={false}
+                onMouseEnter={() => warmRoute("/dashboard")}
                 className="flex shrink-0 items-center gap-2.5"
               >
                 <span className="flex h-7 w-7 items-center justify-center rounded-md bg-ink text-[11px] font-semibold tracking-tight text-white">
@@ -157,6 +160,9 @@ export function AppShell({
                   <Link
                     key={item.href}
                     href={item.href}
+                    prefetch={false}
+                    onMouseEnter={() => warmRoute(item.href)}
+                    onFocus={() => warmRoute(item.href)}
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "inline-flex h-14 items-center gap-1.5 border-b-2 px-2.5 text-[13px] transition-colors",
@@ -216,6 +222,8 @@ export function AppShell({
                           <Link
                             key={link.href}
                             href={link.href}
+                            prefetch={false}
+                            onMouseEnter={() => warmRoute(link.href)}
                             onClick={() => setAdminMenuOpen(false)}
                             className={cn(
                               "block rounded-md px-2.5 py-1.5 text-[12.5px] transition-colors",
@@ -275,6 +283,8 @@ export function AppShell({
             {profile.role !== "admin" && (
               <Link
                 href="/tickets/new"
+                prefetch={false}
+                onMouseEnter={() => warmRoute("/tickets/new")}
                 className="inline-flex h-8 items-center gap-1 rounded-md bg-accent px-2.5 text-[12.5px] font-medium text-white transition-colors hover:bg-accent-hover"
               >
                 <Plus className="h-3.5 w-3.5" strokeWidth={2.2} />
@@ -287,6 +297,14 @@ export function AppShell({
                 profile.role === "student"
                   ? "/tickets?sla=overdue"
                   : "/escalations"
+              }
+              prefetch={false}
+              onMouseEnter={() =>
+                warmRoute(
+                  profile.role === "student"
+                    ? "/tickets?sla=overdue"
+                    : "/escalations",
+                )
               }
               title={
                 counts.overdue > 0
@@ -306,6 +324,8 @@ export function AppShell({
 
             <Link
               href="/profile"
+              prefetch={false}
+              onMouseEnter={() => warmRoute("/profile")}
               title={`${profile.full_name} · ${ROLE_LABELS[profile.role]}${
                 departmentName ? ` · ${departmentName}` : ""
               }`}
@@ -350,6 +370,8 @@ export function AppShell({
                   <Link
                     key={link.href}
                     href={link.href}
+                    prefetch={false}
+                    onMouseEnter={() => warmRoute(link.href)}
                     className={cn(
                       "inline-flex h-10 items-center border-b-2 text-[12.5px] transition-colors",
                       active
@@ -377,6 +399,7 @@ export function AppShell({
                   <Link
                     key={item.href}
                     href={item.href}
+                    prefetch={false}
                     onClick={() => setMobileOpen(false)}
                     className={cn(
                       "flex items-center justify-between rounded-md px-3 py-2 text-[13px]",
@@ -407,6 +430,7 @@ export function AppShell({
                       <Link
                         key={link.href}
                         href={link.href}
+                        prefetch={false}
                         onClick={() => setMobileOpen(false)}
                         className={cn(
                           "block rounded-md px-3 py-2 text-[13px]",

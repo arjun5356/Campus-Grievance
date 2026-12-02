@@ -103,6 +103,7 @@ export default async function AnalyticsPage({
               <Link
                 key={range}
                 href={`/analytics?days=${range}`}
+                prefetch={false}
                 className={cn(
                   "border-r border-line-strong px-2.5 py-1 text-[12px] font-medium last:border-r-0",
                   range === days

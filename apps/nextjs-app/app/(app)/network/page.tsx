@@ -39,11 +39,11 @@ export default async function NetworkPage({
 }: {
   searchParams: Promise<{ days?: string; submitted?: string }>;
 }) {
-  const { profile } = await requireUser();
   const params = await searchParams;
   const days = parseAnalyticsDays(params.days);
 
-  const [analytics, recent] = await Promise.all([
+  const [{ profile }, analytics, recent] = await Promise.all([
+    requireUser(),
     getNetworkAnalytics(days),
     getRecentMeasurements(10),
   ]);
@@ -85,6 +85,7 @@ export default async function NetworkPage({
                 <Link
                   key={range}
                   href={`/network?days=${range}`}
+                  prefetch={false}
                   className={cn(
                     "border-r border-line-strong px-2.5 py-1 text-[12px] font-medium last:border-r-0",
                     range === days
@@ -97,7 +98,11 @@ export default async function NetworkPage({
                 </Link>
               ))}
             </div>
-            <Link href="/network/report" className={buttonClass("primary", "sm")}>
+            <Link
+              href="/network/report"
+              prefetch={false}
+              className={buttonClass("primary", "sm")}
+            >
               <Plus className="h-3.5 w-3.5" />
               Report a speed test
             </Link>
@@ -161,7 +166,11 @@ export default async function NetworkPage({
             title="No network measurements yet"
             description="Once students and staff submit speed tests, per-location averages will appear here."
             action={
-              <Link href="/network/report" className={buttonClass("primary", "sm")}>
+              <Link
+              href="/network/report"
+              prefetch={false}
+              className={buttonClass("primary", "sm")}
+            >
                 Submit the first measurement
               </Link>
             }

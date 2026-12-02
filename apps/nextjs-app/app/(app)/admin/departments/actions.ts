@@ -60,6 +60,8 @@ export async function saveDepartment(
   }
 
   revalidatePath("/admin/departments");
+  revalidatePath("/tickets/new");
+  revalidatePath("/tickets");
   if (parsed.data.id) revalidatePath(`/admin/departments/${parsed.data.id}`);
   return { success: parsed.data.id ? "Department updated." : "Department created." };
 }
@@ -92,5 +94,9 @@ export async function saveCategoryRouting(
   if (error) return { error: describeDbError(error) };
 
   revalidatePath("/admin/departments");
+  if (parsed.data.default_department_id) {
+    revalidatePath(`/admin/departments/${parsed.data.default_department_id}`);
+  }
+  revalidatePath("/tickets/new");
   return { success: "Category routing updated." };
 }

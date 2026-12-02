@@ -41,6 +41,8 @@ export type ActionState = {
   error?: string;
   success?: string;
   fieldErrors?: Record<string, string>;
+  values?: Record<string, string>;
+  unconfirmedEmail?: string;
 } | null;
 
 export interface Profile {

@@ -89,6 +89,7 @@ export default async function AdminDepartmentsPage() {
                 <TD>
                   <Link
                     href={`/admin/departments/${department.id}`}
+                    prefetch={false}
                     className="text-[13px] font-medium text-ink underline-offset-2 hover:underline"
                   >
                     {department.name}
@@ -109,6 +110,7 @@ export default async function AdminDepartmentsPage() {
                 <TD align="right">
                   <Link
                     href={`/admin/departments/${department.id}`}
+                    prefetch={false}
                     className="text-[12.5px] font-medium text-accent underline-offset-2 hover:underline"
                   >
                     Edit

@@ -37,6 +37,7 @@ export function TicketFilters({
 
   return (
     <form
+      key={JSON.stringify(current)}
       method="get"
       className="flex flex-wrap items-center gap-2 border-b border-line bg-surface px-4 py-3"
     >
@@ -121,6 +122,7 @@ export function TicketFilters({
 
       <Link
         href={basePath}
+        prefetch={false}
         className="flex h-8 items-center px-1.5 text-[12.5px] font-medium text-muted underline-offset-2 hover:text-ink hover:underline"
       >
         Clear

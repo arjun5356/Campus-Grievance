@@ -115,6 +115,7 @@ export default async function EscalationsPage() {
                   <TD>
                     <Link
                       href={`/tickets/${ticket.id}`}
+                      prefetch={false}
                       className="block max-w-[360px] after:absolute after:inset-0 focus-visible:outline-none"
                     >
                       <span className="flex items-baseline gap-2">

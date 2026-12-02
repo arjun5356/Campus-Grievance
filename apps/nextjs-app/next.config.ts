@@ -12,6 +12,12 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    staleTimes: {
+      dynamic: 15,
+      static: 180,
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {

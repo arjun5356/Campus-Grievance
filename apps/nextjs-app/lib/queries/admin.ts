@@ -5,6 +5,7 @@ import type { Profile } from "@/lib/types";
 export interface AdminUserRow extends Profile {
   department: { name: string } | null;
   email: string | null;
+  emailConfirmed: boolean | null;
 }
 
 export interface AdminUserList {
@@ -12,72 +13,91 @@ export interface AdminUserList {
   emailAvailable: boolean;
 }
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function listProfiles(): Promise<AdminUserList> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("*, department:departments(name)")
-    .order("created_at", { ascending: false });
-
-  if (error) throw new Error(error.message);
-
   const admin = createAdminClient();
+  const perPage = 1000;
+
+  const [profilesRes, firstAuthPage] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("*, department:departments(name)")
+      .order("created_at", { ascending: false }),
+    admin
+      ? admin.auth.admin.listUsers({ page: 1, perPage })
+      : Promise.resolve(null),
+  ]);
+
+  if (profilesRes.error) throw new Error(profilesRes.error.message);
+
   const emailById = new Map<string, string>();
+  const confirmedById = new Map<string, boolean>();
   let emailAvailable = false;
 
-  if (admin) {
-    // Supabase returns auth users in pages. Ask for the largest supported page
-    // and keep reading only while a full page comes back.
-    const perPage = 1000;
+  if (admin && firstAuthPage) {
+    let batch = firstAuthPage.data?.users ?? [];
     let page = 1;
-    while (page <= 10) {
-      const { data: authData } = await admin.auth.admin.listUsers({
-        page,
-        perPage,
-      });
-      const batch = authData?.users ?? [];
-      if (batch.length === 0) break;
+    while (batch.length > 0) {
       emailAvailable = true;
       for (const user of batch) {
         if (user.email) emailById.set(user.id, user.email);
+        confirmedById.set(user.id, Boolean(user.email_confirmed_at));
       }
-      if (batch.length < perPage) break;
+      if (batch.length < perPage || page >= 10) break;
       page += 1;
+      const { data: nextAuthData } = await admin.auth.admin.listUsers({
+        page,
+        perPage,
+      });
+      batch = nextAuthData?.users ?? [];
     }
   }
 
   return {
-    users: (data ?? []).map((row) => ({
-      ...(row as unknown as AdminUserRow),
-      email: emailById.get((row as Profile).id) ?? null,
-    })),
+    users: (profilesRes.data ?? []).map((row) => {
+      const id = (row as Profile).id;
+      return {
+        ...(row as unknown as AdminUserRow),
+        email: emailById.get(id) ?? null,
+        emailConfirmed: confirmedById.has(id) ? confirmedById.get(id)! : null,
+      };
+    }),
     emailAvailable,
   };
 }
 
 export async function getProfileById(id: string) {
+  if (!UUID_RE.test(id)) return null;
+
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("*, department:departments(name)")
-    .eq("id", id)
-    .maybeSingle();
-
-  if (error) throw new Error(error.message);
-  if (!data) return null;
-
   const admin = createAdminClient();
-  let email: string | null = null;
-  if (admin) {
-    try {
-      const { data: authUser } = await admin.auth.admin.getUserById(id);
-      email = authUser?.user?.email ?? null;
-    } catch {
-      email = null;
-    }
-  }
 
-  return { ...(data as unknown as AdminUserRow), email };
+  const [profileRes, authRes] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("*, department:departments(name)")
+      .eq("id", id)
+      .maybeSingle(),
+    admin
+      ? admin.auth.admin.getUserById(id).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+
+  if (profileRes.error) throw new Error(profileRes.error.message);
+  if (!profileRes.data) return null;
+
+  const authUser = authRes?.data?.user ?? null;
+  const email = authUser?.email ?? null;
+  const emailConfirmed = authUser ? Boolean(authUser.email_confirmed_at) : null;
+
+  return {
+    ...(profileRes.data as unknown as AdminUserRow),
+    email,
+    emailConfirmed,
+  };
 }
 
 export async function listDepartmentsWithCounts() {

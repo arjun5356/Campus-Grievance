@@ -69,7 +69,7 @@ export default function TicketsPage() {
 
   const tabs = [
     {
-      label: "All Type",
+      label: "All Tickets",
       to: "/tickets",
       active:
         !values.status &&

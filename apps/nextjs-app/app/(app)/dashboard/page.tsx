@@ -16,8 +16,8 @@ import { formatHours, formatPercent } from "@/lib/format";
 export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function DashboardPage() {
-  const { profile } = await requireUser();
-  const [stats, recent, overdue] = await Promise.all([
+  const [{ profile }, stats, recent, overdue] = await Promise.all([
+    requireUser(),
     getDashboardStats(),
     getRecentTickets(6),
     getOverdueTickets(5),
@@ -52,12 +52,20 @@ export default async function DashboardPage() {
         description={copy.description}
         actions={
           profile.role !== "admin" ? (
-            <Link href="/tickets/new" className={buttonClass("primary", "sm")}>
+            <Link
+              href="/tickets/new"
+              prefetch={false}
+              className={buttonClass("primary", "sm")}
+            >
               <Plus className="h-3.5 w-3.5" />
-              New complaint
+              New ticket
             </Link>
           ) : (
-            <Link href="/admin/users" className={buttonClass("secondary", "sm")}>
+            <Link
+              href="/admin/users"
+              prefetch={false}
+              className={buttonClass("secondary", "sm")}
+            >
               Manage users
             </Link>
           )
@@ -129,6 +137,7 @@ export default async function DashboardPage() {
               <>
                 <Link
                   href="/tickets?department=unassigned"
+                  prefetch={false}
                   className="text-[17px] font-semibold text-ink underline-offset-2 hover:underline num"
                 >
                   {stats.unassigned}
@@ -144,6 +153,7 @@ export default async function DashboardPage() {
                 overdue,{" "}
                 <Link
                   href={deadlineHref}
+                  prefetch={false}
                   className="text-accent underline-offset-2 hover:underline"
                 >
                   review overdue work
@@ -167,6 +177,7 @@ export default async function DashboardPage() {
           action={
             <Link
               href={deadlineHref}
+              prefetch={false}
               className="text-[12.5px] font-medium text-accent underline-offset-2 hover:underline"
             >
               {profile.role === "student" ? "All overdue" : "All escalations"}
@@ -190,6 +201,7 @@ export default async function DashboardPage() {
         action={
           <Link
             href="/tickets"
+            prefetch={false}
             className="text-[12.5px] font-medium text-accent underline-offset-2 hover:underline"
           >
             View all

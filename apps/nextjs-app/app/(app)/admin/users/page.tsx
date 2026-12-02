@@ -113,9 +113,14 @@ export default async function AdminUsersPage() {
                   </span>
                 </TD>
                 <TD>
-                  <Badge tone={user.is_active ? "positive" : "danger"}>
-                    {user.is_active ? "Active" : "Inactive"}
-                  </Badge>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge tone={user.is_active ? "positive" : "danger"}>
+                      {user.is_active ? "Active" : "Inactive"}
+                    </Badge>
+                    {user.emailConfirmed === false && (
+                      <Badge tone="warn">Unconfirmed</Badge>
+                    )}
+                  </div>
                 </TD>
                 <TD align="right">
                   <span className="text-[12px] text-muted">
@@ -125,6 +130,7 @@ export default async function AdminUsersPage() {
                 <TD align="right">
                   <Link
                     href={`/admin/users/${user.id}`}
+                    prefetch={false}
                     className="text-[12.5px] font-medium text-accent underline-offset-2 hover:underline"
                   >
                     Edit

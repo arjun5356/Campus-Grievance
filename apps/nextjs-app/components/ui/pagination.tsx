@@ -64,7 +64,7 @@ function PageLink({
     );
   }
   return (
-    <Link href={href} className={cn(className, "bg-surface text-ink hover:bg-canvas")}>
+    <Link href={href} prefetch={false} className={cn(className, "bg-surface text-ink hover:bg-canvas")}>
       {label}
     </Link>
   );

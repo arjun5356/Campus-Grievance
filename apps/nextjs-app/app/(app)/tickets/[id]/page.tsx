@@ -39,21 +39,23 @@ export default async function TicketDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const { user, profile } = await requireUser();
-  const ticket = await getTicket(id);
-  if (!ticket) notFound();
-
-  const [comments, events] = await Promise.all([
+  const [{ user, profile }, ticket, comments, events] = await Promise.all([
+    requireUser(),
+    getTicket(id),
     getTicketComments(id),
     getTicketEvents(id),
   ]);
+  if (!ticket) notFound();
 
-  const [reference, departmentStaff] = await Promise.all([
-    profile.role === "admin" ? getReferenceData() : Promise.resolve(null),
-    profile.role === "admin" && ticket.department_id
-      ? getDepartmentStaff(ticket.department_id)
-      : Promise.resolve([]),
-  ]);
+  const [reference, departmentStaff] =
+    profile.role === "admin"
+      ? await Promise.all([
+          getReferenceData(),
+          ticket.department_id
+            ? getDepartmentStaff(ticket.department_id)
+            : Promise.resolve([]),
+        ])
+      : [null, []];
 
   const actions = ticketActions(
     ticket,
@@ -73,6 +75,7 @@ export default async function TicketDetailPage({
       <div>
         <Link
           href="/tickets"
+          prefetch={false}
           className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-muted hover:text-ink"
         >
           <ArrowLeft className="h-3.5 w-3.5" />

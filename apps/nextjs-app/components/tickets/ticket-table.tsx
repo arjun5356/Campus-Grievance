@@ -79,6 +79,7 @@ export function TicketTable({
               <TD>
                 <Link
                   href={`/tickets/${ticket.id}`}
+                  prefetch={false}
                   className="block max-w-[360px] after:absolute after:inset-0 focus-visible:outline-none"
                 >
                   <span className="block truncate text-[13px] font-medium text-ink group-hover:text-accent">

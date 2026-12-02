@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ArrowLeft } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/session";
+import { confirmManagedUserEmail } from "@/app/(app)/admin/users/actions";
 import {
   getProfileById,
   listDepartmentsWithCounts,
@@ -13,6 +14,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { DetailRow, Panel } from "@/components/ui/panel";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/empty-state";
+import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { UserEditForm } from "@/components/admin/user-edit-form";
 
 export const metadata: Metadata = { title: "Edit account" };
@@ -56,6 +58,9 @@ export default async function AdminUserDetailPage({
             <Badge tone={profile.is_active ? "positive" : "danger"}>
               {profile.is_active ? "Active" : "Inactive"}
             </Badge>
+            {profile.emailConfirmed === false && (
+              <Badge tone="warn">Unconfirmed</Badge>
+            )}
             {isSelf && <Badge tone="warn">Your account</Badge>}
           </>
         }
@@ -66,6 +71,22 @@ export default async function AdminUserDetailPage({
           You are editing your own account. The system prevents you from
           removing your own administrator access or deactivating yourself.
         </Alert>
+      )}
+
+      {profile.emailConfirmed === false && (
+        <Panel
+          title="Email confirmation pending"
+          description="This student registered publicly and has not clicked their confirmation link yet, so they cannot sign in."
+        >
+          <ActionForm
+            action={confirmManagedUserEmail}
+            hidden={{ profile_id: profile.id }}
+          >
+            <SubmitButton size="sm" variant="primary" pendingLabel="Confirming…">
+              Confirm email manually
+            </SubmitButton>
+          </ActionForm>
+        </Panel>
       )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
