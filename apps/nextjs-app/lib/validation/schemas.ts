@@ -114,6 +114,20 @@ export const registerSchema = z.object({
   password: z.string().min(8, "Use at least 8 characters."),
 });
 
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address."),
+});
+
+export const resetPasswordSchema = z
+  .object({
+    password: z.string().min(8, "Use at least 8 characters."),
+    confirm_password: z.string().min(1, "Confirm your new password."),
+  })
+  .refine((data) => data.password === data.confirm_password, {
+    message: "Passwords do not match.",
+    path: ["confirm_password"],
+  });
+
 export const adminUserSchema = z.object({
   full_name: z
     .string()

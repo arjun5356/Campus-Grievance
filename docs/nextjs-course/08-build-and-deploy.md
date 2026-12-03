@@ -124,8 +124,6 @@ Sessions remain independent: Next.js stores auth tokens in HTTP cookies via
 
 Being explicit about scope prevents surprises:
 
-- No password reset or "forgot password" UI. Administrators reset passwords in
-  the Supabase dashboard.
 - No file attachments, email notifications, or realtime subscriptions.
 - No offline mode or background sync.
 

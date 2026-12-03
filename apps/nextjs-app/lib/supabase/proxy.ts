@@ -86,7 +86,12 @@ export async function updateSession(request: NextRequest) {
     return redirectTo(request, "/login", `${pathname}${search}`);
   }
 
-  if (isAuthenticated && (pathname === "/login" || pathname === "/register")) {
+  if (
+    isAuthenticated &&
+    (pathname === "/login" ||
+      pathname === "/register" ||
+      pathname === "/forgot-password")
+  ) {
     return redirectTo(request, "/dashboard");
   }
 

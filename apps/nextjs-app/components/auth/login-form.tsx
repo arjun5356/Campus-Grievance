@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { resendConfirmation, signIn } from "@/app/(auth)/actions";
 import { SubmitButton } from "@/components/ui/action-form";
 import { Alert } from "@/components/ui/empty-state";
@@ -42,12 +43,21 @@ export function LoginForm({
           />
         </Field>
 
-        <Field
-          label="Password"
-          htmlFor="password"
-          required
-          error={state?.fieldErrors?.password}
-        >
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="password"
+              className="block text-[12.5px] font-medium text-ink-soft"
+            >
+              Password<span className="ml-0.5 text-danger">*</span>
+            </label>
+            <Link
+              href="/forgot-password"
+              className="text-[12px] font-medium text-accent underline-offset-2 hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
           <Input
             id="password"
             name="password"
@@ -55,7 +65,12 @@ export function LoginForm({
             autoComplete="current-password"
             required
           />
-        </Field>
+          {state?.fieldErrors?.password && (
+            <p className="text-[11.5px] leading-4 text-danger">
+              {state.fieldErrors.password}
+            </p>
+          )}
+        </div>
 
         <SubmitButton
           variant="primary"

@@ -1,233 +1,174 @@
-# Campus Operations — Complete Project Explanation & Architecture Guide
+# Campus Operations — Project Overview & React Viva Guide
 
-Campus Operations is a role-based **campus grievance, maintenance, and network-health management system** built for one institution. Students report issues across campus buildings, department staff resolve assigned tickets within SLA deadlines, and administrators manage routing, escalations, and user accounts.
+Live App: https://campus-grievance.vercel.app/
+Main Codebase: apps/nextjs-app (connected to Supabase PostgreSQL)
 
-The repository contains **two independent frontend applications** connected to **one shared Supabase (PostgreSQL + Auth + RLS) backend**:
+Campus Operations is a web portal where students report campus issues (maintenance, electrical, plumbing, IT, network, hostel, or academic), department staff resolve them before deadlines, and administrators manage routing, accounts, and performance.
 
-- **`apps/nextjs-app`** — Full-stack Next.js 16 App Router implementation (deployed live at **<https://campus-grievance.vercel.app>**).
-- **`apps/react-app`** — Client-side React 19 + Vite Single-Page Application (SPA) reimplementation of the same product (`http://localhost:5173`).
- 
 ---
 
-## 1. How Everything Connects (Big Picture)
+## 1. End-to-End Project Workflow
 
-```text
-                        ┌──────────────────────────────────────────────┐
-                        │                 USERS (Browser)              │
-                        │    Student   │    Dept Staff    │   Admin    │
-                        └──────┬───────────────────────────────┬───────┘
-                               │                               │
-              HTTP + Cookies   │                               │  Direct Browser HTTPS + JWT
-              (SSR + Actions)  │                               │  (localStorage session)
-                               ▼                               ▼
-     ┌───────────────────────────────────┐       ┌───────────────────────────────────┐
-     │     apps/nextjs-app (Vercel)      │       │      apps/react-app (Vite)        │
-     │  • Next.js 16 App Router          │       │  • React Router 7 SPA             │
-     │  • proxy.ts (JWT claims refresh)  │       │  • ProtectedRoute role guards     │
-     │  • Server Components + Actions    │       │  • AuthContext + useQuery cache   │
-     │  • Admin Client (service_role)    │       │  • Browser Supabase JS client     │
-     └─────────────────┬─────────────────┘       └─────────────────┬─────────────────┘
-                       │                                           │
-                       └─────────────────────┬─────────────────────┘
-                                             │
-                                             ▼
-              ┌─────────────────────────────────────────────────────────────┐
-              │                SUPABASE BACKEND (PostgreSQL)                │
-              │  • Auth (auth.users, JWTs, PKCE / email verification)       │
-              │  • PostgREST Auto-API (queries + SECURITY DEFINER RPCs)     │
-              │  • 9 Public Tables + Constraints + Generated Columns        │
-              │  • PL/pgSQL Triggers (ticket #, routing, SLA, audit trail)  │
-              │  • Row-Level Security (RLS enforcement on every row)        │
-              └─────────────────────────────────────────────────────────────┘
+Here is the complete journey of a user and a complaint from start to finish:
+
+1. **Account Creation & Login**
+   - Students create an account on the Register page. When they sign up, the database automatically creates their profile with the Student role (students cannot assign themselves Staff or Admin access).
+   - Staff and Admin accounts are created only by an existing Administrator from the Users page so unauthorized users cannot gain privileged access.
+   - During Login, the app checks email, password, email confirmation status, and whether the account is active. Deactivated accounts are blocked immediately.
+
+2. **Submitting a Complaint (New Ticket)**
+   - A Student or Staff member opens New Ticket and enters a title, description, category, building location, room details, and priority.
+   - As soon as the ticket is saved, the database automatically generates a unique ticket number, routes the ticket to the default department for that category, calculates the SLA resolution deadline from the priority policy, and records a "Ticket created" entry in the history log.
+
+3. **Department Triage & Work**
+   - Department Staff open their Tickets queue and see only complaints belonging to their own department.
+   - A staff member clicks **Claim ticket** (status changes from Open to Assigned), then clicks **Start work** (status changes to In progress).
+   - While working, staff can add public replies for the student or private internal notes visible only to staff and admins.
+
+4. **Resolution & Student Confirmation**
+   - Once fixed, the staff member writes a required resolution note and clicks **Mark resolved**.
+   - Only the original reporter sees two final options: **Confirm and close** (closes the ticket) or **Reopen ticket** (sends it back to In progress and increases the reopen counter).
+
+5. **Monitoring, Escalations & Network Health**
+   - If an active ticket crosses its SLA deadline, it appears on the Escalations page grouped by delay (Level 1 under 24h, Level 2 for 24–72h, Level 3 over 72h).
+   - Staff and Admins review trends on the Analytics page.
+   - All signed-in users can also submit campus Wi-Fi/Ethernet speed tests and view building-level network quality averages on the Network page.
+
+---
+
+## 2. Features & Menu Options (Role by Role)
+
+### Public Pages (Before Login)
+- **Sign In (/login):** Email/password login with preserved email on errors, detection of unconfirmed emails, one-click **Resend link**, and a **Forgot password?** link.
+- **Create Account (/register):** Student self-registration with password length checks and optional college email domain restriction.
+- **Forgot Password & Set New Password (/forgot-password & /reset-password):** Sends a recovery email link via Supabase Auth (`/auth/callback?next=/reset-password`) and lets users set a new password cleanly.
+
+### Navigation Bar Options (After Login)
+- **Dashboard (/dashboard):** Shows 5 summary cards (Open, Assigned, In progress, Overdue, Resolved in last 30 days), active workload, 30-day SLA compliance percentage, overdue attention list, and recent tickets.
+- **My Tickets / Tickets (/tickets):**
+  - Quick tabs: All Tickets, Open, In Progress, Resolved, and Overdue.
+  - Filter bar: keyword search, status, category, priority, SLA state, department filter (Admins), Only mine checkbox (Staff), Clear button, and 20-per-page pagination.
+  - Global header search: pressing `/` anywhere jumps straight to the search box.
+- **New Ticket (/tickets/new):** Visible to Students and Staff. Automatically previews which department receives the selected category.
+- **Ticket Detail (/tickets/[id]):** Displays full complaint text, SLA countdown/breach status, escalation level, chronological timeline of events and comments, comment box, and role-based action panel (Claim, Start work, Resolve, Confirm/Reopen, Priority, Assignee, Department transfer, Admin override).
+- **Escalations (/escalations):** Visible to Staff and Admins. Lists all overdue tickets by severity level plus tickets due within 4 hours.
+- **Analytics (/analytics):** Visible to Staff and Admins. Provides 7-day, 30-day, and 90-day views with charts for daily created vs. resolved volume, status mix, priority mix, and SLA compliance tables by category and department.
+- **Network (/network & /network/report):** Visible to everyone. Lets users submit download, upload, latency, and packet loss test results. Computes a 0–100 quality score and displays building health badges (Good, Fair, Poor) and comparison charts.
+- **Profile (/profile):** Lets any user update their display name, roll number, and password, and view their role, department, and account status.
+
+### Admin-Only Pages (Under the Admin Menu)
+- **Users (/admin/users & /admin/users/[id]):** Create confirmed Staff/Admin accounts, view user emails and unconfirmed badges, manually confirm pending student emails, change roles or departments (automatically releasing active tickets), and activate/deactivate accounts.
+- **Departments & Routing (/admin/departments & /admin/departments/[id]):** Add or edit departments, inspect active staff per team, and set which default department handles each complaint category.
+- **SLA Policies (/admin/sla):** Adjust target resolution hours (1 to 720 hours) for every category and priority combination.
+
+---
+
+## 3. Tech Stack Summary
+
+- **Frontend UI & Interactivity:** React 19
+- **Full-Stack Framework & Routing:** Next.js 16 (App Router)
+- **Language:** TypeScript
+- **Styling & Icons:** Tailwind CSS 4, Poppins font, Lucide icons
+- **Charts:** Recharts
+- **Validation:** Zod
+- **Database, Auth & Security:** Supabase (PostgreSQL tables, triggers, RPC functions, Row-Level Security)
+- **Hosting:** Vercel (https://campus-grievance.vercel.app/)
+
+---
+
+## 4. The React Part Explained (For Viva Preparation)
+
+Inside `apps/nextjs-app`, **React 19** renders the entire interface and drives all user interaction. Components are divided cleanly into **Server Components** and **Client Components**.
+
+### Where the React Code Lives
+1. **Pages and Layouts (`apps/nextjs-app/app/`)**
+   - Every `page.tsx` and `layout.tsx` is a React Server Component by default. It fetches data securely on the server and passes props down to UI components without shipping extra JavaScript to the browser.
+2. **Reusable UI Components (`apps/nextjs-app/components/`)**
+   - **Static / Display Components** (run on the server): `Panel`, `PageHeader`, `StatStrip`, `Badge`, `Button`, `Table`, `TicketTable`, `ActivityFeed`, `TicketActionsPanel`.
+   - **Interactive Client Components** (marked `"use client"` at the top because they use React hooks or browser events):
+     - `components/layout/app-shell.tsx` (navigation menus, keyboard shortcut, search)
+     - `components/ui/action-form.tsx` (`ActionForm` and `SubmitButton`)
+     - `components/auth/login-form.tsx` and `register-form.tsx`
+     - `components/tickets/ticket-form.tsx` and `comment-form.tsx`
+     - `components/network/measurement-form.tsx` and `components/profile/profile-form.tsx`
+     - `components/admin/` forms (`create-user-form.tsx`, `user-edit-form.tsx`, `department-form.tsx`, `category-routing-form.tsx`, `sla-policy-form.tsx`)
+     - `components/charts/charts.tsx` (Recharts charts)
+
+### React Hooks & Patterns Used in Our Code
+
+#### 1. `useState` — Local UI & Form State
+Used for toggle menus and dynamic form selections that change before submitting:
+- In `app-shell.tsx`: `mobileOpen` controls the mobile drawer and `adminMenuOpen` opens/closes the Admin dropdown.
+- In `ticket-form.tsx`: `categoryId` and `priority` track dropdown choices to immediately display the routed department name and priority hint.
+- In `create-user-form.tsx` & `user-edit-form.tsx`: `role` controls whether the Department dropdown appears (only needed when Role is Staff).
+
+```tsx
+const [role, setRole] = useState<"staff" | "admin">("staff");
 ```
 
-### Key Architectural Principles
-1. **One database owns all business rules:** Ticket numbers, default department routing, SLA deadlines, legal status transitions, and the audit history (`ticket_events`) are enforced inside PostgreSQL triggers and Row-Level Security (RLS) policies—not only in UI code.
-2. **Same data across both apps:** Because both `apps/nextjs-app` and `apps/react-app` point to the same Supabase project, a ticket created or updated in one app appears immediately in the other.
-3. **Zero shared frontend code:** Neither app imports files from the other. Each has its own `package.json`, environment variables, components, validation, and build pipeline so each framework approach stands cleanly on its own.
+#### 2. `useEffect` — Browser Listeners & Cleanup
+Used in `app-shell.tsx` to attach global keyboard and mouse listeners:
+- Pressing `/` focuses the search box; pressing `Escape` closes open menus.
+- Clicking outside the Admin menu closes it.
+- Always returns a cleanup function calling `removeEventListener` so old listeners do not pile up on unmount.
 
----
-
-## 2. Tech Stack
-
-### Shared Backend (`supabase/`)
-- **PostgreSQL + Supabase:** Primary database, authentication (`auth.users`), and auto-generated REST endpoints (PostgREST).
-- **PL/pgSQL Triggers & Functions:** Enforces workflow invariants, snapshots SLA hours, calculates network quality scores, and writes immutable audit events.
-- **Row-Level Security (RLS):** Controls row/column access per user role (`student`, `staff`, `admin`) and active account status (`is_active_user()`).
-
-### Next.js Application (`apps/nextjs-app`)
-- **Framework:** Next.js `16.4.6` (App Router, Server Components, Server Actions, `proxy.ts`) + React `19.3.0` + TypeScript `5`.
-- **Styling & Typography:** Tailwind CSS `4` (`@tailwindcss/turbopack`), self-hosted `@fontsource/poppins`, `lucide-react` icons, `clsx` + `tailwind-merge`.
-- **Supabase Integration:** `@supabase/ssr` (`^0.7.0`) for cookie-based SSR sessions + `@supabase/supabase-js` (`^2.58.0`) for browser/admin clients.
-- **Validation & Charts:** `zod` (`^4.1.12`) for server/client form schemas, `recharts` (`^3.2.1`) for client-side chart islands.
-- **Hosting:** Vercel (`https://campus-grievance.vercel.app`).
-
-### React SPA (`apps/react-app`)
-- **Build Tool & Router:** Vite `8.4.0` + React `19.3.0` + React Router `7` (`react-router-dom`) + TypeScript `5`.
-- **Styling & Typography:** Tailwind CSS `4` (`@tailwindcss/vite`), self-hosted `@fontsource/poppins`, `lucide-react` icons, `clsx` + `tailwind-merge`.
-- **Supabase Integration:** `@supabase/supabase-js` (`^2.58.0`) running entirely in the browser (`localStorage` session).
-- **Validation & Charts:** `zod` (`^4.1.12`) + `recharts` (`^3.2.1`).
-- **SPA Rewrite Config:** `apps/react-app/vercel.json` rewrites all routes to `/index.html` for History API deep linking.
-
----
-
-## 3. Part-by-Part Breakdown: How Each Layer Works
-
-### Part A: Database & Security Layer (`supabase/`)
-Migrations live in `supabase/migrations/` and seed reference data lives in `supabase/seed.sql`.
-
-#### Core Tables (9 public tables)
-| Table | Purpose |
-| --- | --- |
-| `departments` | 7 seeded teams (`EST`, `ELE`, `PLB`, `ITS`, `NET`, `HOS`, `ACA`) that own ticket queues. |
-| `categories` | 8 issue categories (`maintenance`, `electrical`, `plumbing`, `it_support`, `network`, `hostel`, `academic_administration`, `other`), each mapped to a `default_department_id`. |
-| `locations` | 10 campus buildings/areas (`MAB`, `LIB`, `CC`, `ADM`, `BH`, `GH`, `SPT`, `CAF`, `WSH`, `AUD`). |
-| `sla_policies` | Target `resolution_hours` per `(category_id, priority)` pair. |
-| `profiles` | 1:1 with `auth.users`; stores `full_name`, `role` (`student`, `staff`, `admin`), `department_id`, `roll_number`, `is_active`. |
-| `tickets` | Core complaint record with generated `ticket_number` (`GRV-YY-0000`), `status`, `priority`, `sla_hours`, `sla_due_at`, `reopen_count`. |
-| `ticket_comments` | Conversation thread (`is_internal = true` marks staff/admin-only notes hidden from students). Immutable (no update/delete). |
-| `ticket_events` | Immutable audit log written exclusively by triggers (`created`, `assigned`, `unassigned`, `status_changed`, `priority_changed`, `department_changed`, `sla_recalculated`, `reopened`). |
-| `network_measurements` | User-submitted speed/latency/packet-loss reports with a stored generated `quality_score` column. |
-
-#### Triggers & Automated Invariants
-- **`on_auth_user_created` (`auth.users`):** Automatically creates a `profiles` row with `role = 'student'`. Client signup metadata cannot grant `staff` or `admin`.
-- **`tickets_before_insert` (`tickets`):** Assigns `department_id` from the chosen category's default department, snapshots `sla_hours` and `sla_due_at` from `sla_policies`, forces initial `status = 'open'` and `assigned_to = null`.
-- **`tickets_after_insert` (`tickets`):** Inserts the initial `created` audit row into `ticket_events`.
-- **`tickets_before_update` & `tickets_after_update` (`tickets`):** Enforces legal state transitions, updates `resolved_at` / `closed_at` / `reopen_count`, recalculates `sla_due_at` if priority changes, clears `assigned_to` when moving departments, and appends every transition to `ticket_events`.
-
-#### Row-Level Security (RLS) & RPCs
-- `anon` has **zero table privileges**. Every RLS policy checks `is_active_user()`, cutting off deactivated accounts immediately.
-- **Visibility rules:** Students read/update only their own tickets (and can only reopen or confirm/close `resolved` tickets). Staff read/work tickets belonging to their own department. Admins can see and manage across all departments. No table allows `DELETE`.
-- **Database RPCs (`SECURITY DEFINER`):**
-  - `admin_update_user(...)`: Verifies `is_admin()`, blocks self-demotion/deactivation, guarantees at least one active admin remains, requires a department for staff, and unassigns active tickets if a staff member leaves their department.
-  - `network_overview(p_days)`, `network_location_stats(p_days)`, `network_issue_stats(p_days)`: Return aggregated campus network health metrics without exposing individual user rows.
-
----
-
-### Part B: Next.js Application (`apps/nextjs-app`)
-The Next.js app uses a **server-first** model where HTML renders on the server, database reads run close to the server, and secrets stay strictly off the client.
-
-1. **Request Interception (`proxy.ts` & `lib/supabase/proxy.ts`)**
-   - Runs before route rendering to refresh Supabase session cookies and perform coarse auth redirects.
-   - Uses `supabase.auth.getClaims()` (verifies asymmetric JWTs locally via JWKS and falls back to `getUser()` when needed) without extra `profiles` queries.
-   - Protects `/dashboard`, `/tickets`, `/network`, `/analytics`, `/escalations`, `/profile`, and `/admin` routes, redirecting unauthenticated users to `/login?next=...` (or `/setup` if Supabase env vars are missing).
-
-2. **Server Session Helpers (`lib/auth/session.ts`)**
-   - `getSession()` is wrapped in `React.cache`, verifying JWT claims via `getClaims()` and fetching the user's `profiles` row + department name once per HTTP request.
-   - `requireUser()`, `requireRole()`, `requireStaffOrAdmin()`, and `requireAdmin()` guard layouts, pages, and Server Actions. Inactive profiles redirect to `/account-disabled`.
-
-3. **Route Structure (`app/`)**
-   - `app/(auth)/`: `/login` and `/register` (handled via Server Actions in `app/(auth)/actions.ts`). `signUp` enforces optional `ALLOWED_EMAIL_DOMAIN` and uses `/auth/callback` for PKCE code exchange.
-   - `app/(app)/`: Authenticated shell marked `export const dynamic = "force-dynamic"`. Renders `AppShell` (`components/layout/app-shell.tsx`) with horizontal navigation, live badge counts (`open`, `total`, `overdue`), keyboard-shortcut search (`/`), and role-aware links.
-   - `app/setup/` & `app/account-disabled/`: Graceful fallback pages when env vars are missing or an account is deactivated.
-
-4. **Data Fetching & Mutations**
-   - **Reads (`lib/queries/`):** Server Components fetch filtered ticket lists, ticket details (`getTicket` cached with `React.cache`), `getReferenceData` (`React.cache`), dashboard/analytics metrics, and admin directories in parallel with `Promise.all()`.
-   - **Writes (`actions.ts`):** Client forms submit to Server Actions via `ActionForm` + `useActionState`, validate inputs with Zod (`lib/validation/schemas.ts`), mutate Supabase under the user's cookie session, translate Postgres error codes via `lib/server/errors.ts`, call `revalidatePath()`, and redirect or return typed field errors.
-   - **Privileged Admin Client (`lib/supabase/admin.ts`):** Uses `SUPABASE_SERVICE_ROLE_KEY` exclusively on the server to create staff/admin accounts (`admin.auth.admin.createUser` + `admin_update_user` RPC), list user emails (`auth.users`), and ban/unban deactivated accounts.
-
-5. **Security Headers (`next.config.ts`)**
-   - Disables `X-Powered-By` and adds `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy`.
-
----
-
-### Part C: React Single-Page Application (`apps/react-app`)
-The React app implements the exact same product entirely in the browser with no Node server layer.
-
-1. **Client Routing & Role Guards (`src/App.tsx` & `src/components/ProtectedRoute.tsx`)**
-   - Uses React Router `<Routes>` with nested layout routes: `<ProtectedRoute />` (requires active session + active profile) → `<AppShell />` → role-restricted sub-routes (`student`/`staff` for `/tickets/new`, `staff`/`admin` for `/escalations` and `/analytics`, `admin` for `/admin/*`).
-   - If `VITE_SUPABASE_URL` or `VITE_SUPABASE_ANON_KEY` is missing, `App.tsx` renders `<SetupPage />`.
-
-2. **Authentication State (`src/context/AuthContext.tsx`)**
-   - Reads the initial session via `supabase.auth.getSession()`, loads the matching `profiles` row, and subscribes to `onAuthStateChange` (skipping redundant `INITIAL_SESSION` profile fetches while deferring profile reloads cleanly).
-   - Clears in-memory query caches on `signIn`, `signOut`, and user changes so another user's cached views can never bleed across sessions.
-
-3. **Service Layer & Caching (`src/services/`, `src/hooks/useQuery.ts`, `src/hooks/queries.ts`)**
-   - `services/` encapsulates all PostgREST reads, mutations, RPC calls (`admin_update_user`, network RPCs), and Postgres error mapping (`services/errors.ts`).
-   - `useQuery` maintains a module-level in-memory `Map` cache (stale-while-revalidate): revisiting already-visited pages displays cached results immediately while silently refreshing in the background, and `refetch()` updates the view after mutations.
-
-4. **Strict Client Secret Isolation**
-   - Only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` exist in `.env.local`.
-   - `SUPABASE_SERVICE_ROLE_KEY` is never present in `apps/react-app`, so browser admin screens edit roles, departments, active flags, routing, and SLA policies via RLS/RPCs, while creating new accounts or reading `auth.users` emails stays reserved for the Next.js server app / CLI seed scripts.
-
----
-
-## 4. End-to-End Application Workflows
-
-### Workflow 1: User Onboarding & Login
-1. **Student Self-Registration (`/register`):** User submits name, email, and password → Supabase creates `auth.users` row → `on_auth_user_created` trigger automatically creates a `profiles` row with `role = 'student'`.
-2. **Staff / Admin Creation (Next.js `/admin/users` or `npm run seed:users`):** Admin uses the server-side `createAdminClient()` (`service_role`) to create a pre-confirmed user in `auth.users`, then invokes `admin_update_user` RPC to assign `role = 'staff' | 'admin'` and `department_id`.
-3. **Login (`/login`):** Verifies credentials via Supabase Auth, verifies `profiles.is_active === true`, and redirects to `/dashboard` (or the requested `next` path).
-
-### Workflow 2: Ticket Lifecycle & SLA Handling
-```text
-  Student / Staff submits ticket
-               │
-               ▼ (Trigger: assigns default dept, snapshots SLA, sets GRV-YY-XXXX)
-           [ OPEN ] ──── Staff claims or Admin assigns ────► [ ASSIGNED ]
-                                                                  │
-                                                    Staff starts  │
-                                                                  ▼
-           [ CLOSED ] ◄── Reporter confirms fix ─────── [ RESOLVED ] ◄── Staff resolves (with note) ── [ IN_PROGRESS ]
-               ▲                                              │
-               │                                 Reporter     │
-               └─────────────(reopen_count++)──── reopens ────┘
-```
-1. **Creation (`/tickets/new`):** Reporter enters title, description, category, location, optional room detail, and priority. Database automatically sets `department_id` and calculates `sla_due_at`.
-2. **Triage & Work (`/tickets` & `/tickets/[id]`):**
-   - Department staff can **Claim** (`open` → `assigned`), **Start work** (`assigned` → `in_progress`), or **Resolve** (`in_progress` → `resolved` with a required resolution note).
-   - Admins (and staff where permitted) can assign/unassign department staff, change priority (recalculating `sla_due_at` from `created_at`), reassign departments (clearing cross-department assignees), or apply administrative status overrides.
-3. **Confirmation or Reopening:** Only the original reporter can **Confirm & Close** a `resolved` ticket or **Reopen** it back to `in_progress` (incrementing `reopen_count`).
-4. **Escalations (`/escalations`) & Analytics (`/analytics`):** Staff and admins monitor active tickets approaching or past `sla_due_at`, track SLA compliance rates, average resolution hours, and category/department/priority breakdowns via Recharts visualizations.
-
-### Workflow 3: Campus Network Health (`/network` & `/network/report`)
-1. Any signed-in user can submit a measurement (campus location, connection type `wifi | ethernet | mobile`, issue type, download Mbps, upload Mbps, latency ms, packet loss %).
-2. PostgreSQL computes `quality_score` (0–100 weighted: 40% download, 20% upload, 25% latency, 15% packet loss) as a stored generated column.
-3. All users view anonymized campus-wide averages, location bands (**Good** ≥ 75, **Fair** 45–74, **Poor** < 45 once ≥ 3 samples exist), and issue breakdowns returned by `SECURITY DEFINER` RPCs—while raw measurements remain private to the submitter, staff, and admins.
-
----
-
-## 5. Comparison: `apps/nextjs-app` vs `apps/react-app`
-
-| Aspect | `apps/nextjs-app` (Production) | `apps/react-app` (Vite SPA) |
-| --- | --- | --- |
-| **Rendering** | Server Components + selective Client Components | 100% Client-Side Rendering (SPA) |
-| **Routing** | Next.js App Router (`app/`) + `proxy.ts` | React Router 7 (`BrowserRouter`) + `<ProtectedRoute />` |
-| **Auth Storage** | HTTP cookies (`@supabase/ssr`) | Browser `localStorage` (`@supabase/supabase-js`) |
-| **Session Verification** | `getClaims()` in proxy & `React.cache` session helper | `getSession()` + `onAuthStateChange` in `AuthContext` |
-| **Mutations** | Next.js Server Actions (`FormData` + `useActionState`) | Direct async Supabase JS service calls |
-| **Caching** | `React.cache()` per request + `revalidatePath()` | Module-level `Map` SWR cache (`useQuery`) |
-| **Service-Role Features** | Yes: create staff/admin users, read user emails, ban users | Intentionally excluded (cannot ship secret key in browser JS) |
-
----
-
-## 6. Deployment & Local Development Setup
-
-### Environment Variables
-- **Next.js (`apps/nextjs-app/.env.local` & Vercel Production/Preview):**
-  - `NEXT_PUBLIC_SUPABASE_URL`
-  - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-  - `SUPABASE_SERVICE_ROLE_KEY` *(server-only)*
-  - `ALLOWED_EMAIL_DOMAIN` *(optional, server-only)*
-- **React SPA (`apps/react-app/.env.local`):**
-  - `VITE_SUPABASE_URL`
-  - `VITE_SUPABASE_ANON_KEY`
-
-### Running Locally
-Each app installs and runs from its own folder (there is no root `package.json`):
-
-```powershell
-# Next.js app (http://localhost:3000)
-cd apps/nextjs-app
-npm install
-npm run dev
-
-# React SPA (http://localhost:5173)
-cd apps/react-app
-npm install
-npm run dev
+```tsx
+useEffect(() => {
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("mousedown", onPointerDown);
+  return () => {
+    window.removeEventListener("keydown", onKeyDown);
+    window.removeEventListener("mousedown", onPointerDown);
+  };
+}, []);
 ```
 
-### Live Production Deployment
-- **Vercel URL:** <https://campus-grievance.vercel.app> (Root Directory: `apps/nextjs-app`, auto-deploys from GitHub `main`).
-- **Supabase Auth URL Configuration:** Configure **Site URL** as `https://campus-grievance.vercel.app` and allow-list `https://campus-grievance.vercel.app/auth/callback` (plus `http://localhost:3000/**` and `http://localhost:5173/**` for local development).
+#### 3. `useRef` — Direct DOM Access Without Re-Renders
+Used in `app-shell.tsx` for two purposes:
+- `searchRef` points to the search `<input>` so we can call `searchRef.current?.focus()` on `/` and read its value on form submit without re-rendering on every typed letter.
+- `adminMenuRef` points to the Admin dropdown container so `adminMenuRef.current.contains(event.target)` detects clicks outside the menu.
+
+#### 4. `useActionState` (React 19) & `useFormStatus` — Form Handling
+Used across every form (`action-form.tsx`, `login-form.tsx`, `register-form.tsx`, `ticket-form.tsx`, `comment-form.tsx`, `profile-form.tsx`, `measurement-form.tsx`, and admin forms):
+- `useActionState(serverAction, null)` connects a React `<form>` directly to a backend Server Action and returns `{ error, success, fieldErrors, values }` automatically.
+- `useFormStatus()` (inside `SubmitButton` in `action-form.tsx`) checks `{ pending }` from the parent form, disables the button while saving, and switches the text to `"Saving…"` or `"Signing in…"` to prevent double clicks.
+
+```tsx
+const [state, formAction] = useActionState(action, null);
+// Inside SubmitButton:
+const { pending } = useFormStatus();
+```
+
+#### 5. `React.cache()` — Request Deduplication
+Used in `lib/auth/session.ts`, `lib/queries/tickets.ts`, and `lib/supabase/server.ts` so if both the layout, metadata generator, and page ask for the current user or ticket during the same page load, React runs the database query only once.
+
+#### 6. Reusable Component Composition (`Props` & `children`)
+Shared UI blocks (`Panel`, `PageHeader`, `Field`, `ActionForm`, `Table`) accept `children` and named `ReactNode` props (`action`, `meta`, `footer`, `error`, `hint`). This guarantees consistent layout and styling across every screen without duplicating HTML/CSS.
+
+#### 7. Resetting Inputs with the `key` Prop
+In `ticket-filters.tsx`, `ticket-actions.tsx`, `comment-form.tsx`, and `app-shell.tsx`, uncontrolled inputs use `defaultValue` paired with a `key` (such as `key={JSON.stringify(current)}` or `key={ticket.priority}`). Whenever filters are cleared or a ticket status updates on the server, changing `key` instructs React to mount a fresh input with the updated default value.
+
+---
+
+## 5. Likely React Viva Questions & Crisp Answers
+
+**1. Where is React in this project if you built it with Next.js?**  
+Next.js is built on top of React 19. Every route page, layout, form, table, badge, and chart in `apps/nextjs-app` is a React component written in TSX.
+
+**2. What is the difference between Server Components and `"use client"` Client Components in your app?**  
+Server Components (default) run on the server, fetch database rows directly, and send clean HTML with zero component JavaScript to the browser. Client Components (`"use client"`) run in the browser and are used only where interactivity, React hooks (`useState`, `useEffect`, `useRef`, `useActionState`), or browser chart libraries (Recharts) are needed.
+
+**3. Why did you use `useActionState` and `useFormStatus` instead of writing `fetch()` inside `useEffect` or `onSubmit`?**  
+`useActionState` binds forms straight to Server Actions and automatically manages error/success responses and field validation errors. `useFormStatus` lets child submit buttons read the form's `pending` state to disable clicks during submission with very little boilerplate.
+
+**4. Why use `useRef` instead of `useState` for the top search input in `AppShell`?**  
+We only need the search value when the user presses Enter or presses `/` to focus the box. Using `useRef` avoids re-rendering the entire navigation bar on every single keystroke.
+
+**5. What happens if you forget the cleanup function inside `useEffect`?**  
+In `AppShell`, `useEffect` attaches `keydown` and `mousedown` events to `window`. Without returning `removeEventListener` in the cleanup function, navigating or re-rendering in React Strict Mode would attach duplicate listeners and leak memory.
+
+**6. How does React reuse code across so many pages without copying UI?**  
+Common layout shells (`AuthShell`, `AppShell`), structural primitives (`Panel`, `PageHeader`, `StatStrip`, `Table`, `Badge`), and form wrappers (`ActionForm`, `Field`, `SubmitButton`) are built as small typed React components accepting props and `children`.
+
+**7. Why didn't you install Redux or Zustand?**  
+Database state is fetched on the server per request and refreshed via `revalidatePath()` after mutations. Client-side state is small and local (menu toggles, selected dropdowns, form responses), so React's built-in `useState`, `useRef`, and `useActionState` handle everything cleanly.

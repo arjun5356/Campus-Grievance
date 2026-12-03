@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { DetailRow, Panel } from "@/components/ui/panel";
 import { Badge } from "@/components/ui/badge";
 import { ProfileForm } from "@/components/profile/profile-form";
+import { ResetPasswordForm } from "@/components/auth/reset-password-form";
 
 export const metadata: Metadata = { title: "Profile" };
 
@@ -20,12 +21,21 @@ export default async function ProfilePage() {
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <Panel
-          title="Personal details"
-          description="You can update your name and roll number. Role and department are managed by the facilities office."
-        >
-          <ProfileForm profile={profile} />
-        </Panel>
+        <div className="space-y-6">
+          <Panel
+            title="Personal details"
+            description="You can update your name and roll number. Role and department are managed by the facilities office."
+          >
+            <ProfileForm profile={profile} />
+          </Panel>
+
+          <Panel
+            title="Change password"
+            description="Choose a new password of at least 8 characters for signing in."
+          >
+            <ResetPasswordForm mode="profile" />
+          </Panel>
+        </div>
 
         <aside className="space-y-4">
           <Panel title="Account">
@@ -49,11 +59,11 @@ export default async function ProfilePage() {
             </dl>
           </Panel>
 
-          <Panel title="Account access">
+          <Panel title="Account recovery">
             <p className="text-[12.5px] leading-5 text-ink-soft">
-              This application does not offer password self-service. Ask the
-              facilities office to reset your password from the Supabase
-              dashboard, then sign in with the new one.
+              If you forget your password while signed out, use the Forgot
+              password link on the sign-in screen to receive a recovery email, or
+              contact the facilities office for help.
             </p>
           </Panel>
         </aside>

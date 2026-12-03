@@ -5,7 +5,12 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { safeNext } from "@/lib/auth/session";
 import { createClient, supabaseConfigured } from "@/lib/supabase/server";
-import { loginSchema, registerSchema } from "@/lib/validation/schemas";
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from "@/lib/validation/schemas";
 import { fieldErrors, formString } from "@/lib/validation/form";
 import type { ActionState } from "@/lib/types";
 
@@ -254,6 +259,122 @@ export async function signUp(
       success:
         "Account created. Confirm your email address, then sign in to continue.",
     };
+  }
+
+  revalidatePath("/", "layout");
+  redirect("/dashboard");
+}
+
+export async function requestPasswordReset(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  if (!supabaseConfigured()) {
+    return { error: "Supabase is not configured. Complete the setup steps first." };
+  }
+
+  const rawEmail = formString(formData, "email");
+  const parsed = forgotPasswordSchema.safeParse({ email: rawEmail });
+
+  if (!parsed.success) {
+    return {
+      error: "Check the highlighted field and try again.",
+      fieldErrors: fieldErrors(parsed.error),
+      values: { email: rawEmail },
+    };
+  }
+
+  const email = parsed.data.email.trim().toLowerCase();
+  const origin = await getRequestOrigin();
+  const supabase = await createClient();
+
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: origin ? `${origin}/auth/callback?next=/reset-password` : undefined,
+  });
+
+  if (error) {
+    if (isRateLimitError(error)) {
+      return {
+        error:
+          "Too many reset emails were sent recently. Wait a few minutes and try again, or ask an administrator for help.",
+        values: { email },
+      };
+    }
+    return {
+      error: error.message || "Could not send a reset link right now. Please try again.",
+      values: { email },
+    };
+  }
+
+  return {
+    success:
+      "If an account exists for that email, a password reset link has been sent. Check your inbox and spam folder.",
+  };
+}
+
+export async function updatePassword(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  if (!supabaseConfigured()) {
+    return { error: "Supabase is not configured. Complete the setup steps first." };
+  }
+
+  const parsed = resetPasswordSchema.safeParse({
+    password: formString(formData, "password"),
+    confirm_password: formString(formData, "confirm_password"),
+  });
+
+  if (!parsed.success) {
+    return {
+      error: "Check the highlighted fields and try again.",
+      fieldErrors: fieldErrors(parsed.error),
+    };
+  }
+
+  const mode = formString(formData, "mode");
+  const supabase = await createClient();
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const userId = claimsData?.claims?.sub;
+
+  if (!userId) {
+    return {
+      error:
+        mode === "profile"
+          ? "Your session has expired. Sign in again to update your password."
+          : "This password reset link is invalid or has expired. Request a new one.",
+    };
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("is_active")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (!profile || !profile.is_active) {
+    await supabase.auth.signOut();
+    return {
+      error: "This account is inactive. Contact the facilities office.",
+    };
+  }
+
+  const { error } = await supabase.auth.updateUser({
+    password: parsed.data.password,
+  });
+
+  if (error) {
+    if (error.code === "same_password" || /different from the old password/i.test(error.message)) {
+      return { error: "Choose a new password different from your current one." };
+    }
+    if (isRateLimitError(error)) {
+      return { error: "Too many attempts. Wait a minute and try again." };
+    }
+    return { error: error.message || "Could not update your password." };
+  }
+
+  if (mode === "profile") {
+    return { success: "Password updated." };
   }
 
   revalidatePath("/", "layout");
