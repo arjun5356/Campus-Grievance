@@ -7,7 +7,6 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
     "seed:users": "node --env-file=.env.local scripts/create-users.mjs",
     "qa:seed": "node --env-file=.env.local scripts/qa-seed.mjs",
     "qa:e2e": "node --env-file=.env.local scripts/qa-e2e.mjs",
@@ -28,13 +27,9 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
-    "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "tailwindcss": "4.3.3"
   }
 }

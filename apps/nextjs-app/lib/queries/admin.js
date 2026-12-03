@@ -1,0 +1,139 @@
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function listProfiles() {
+  const supabase = await createClient();
+  const admin = createAdminClient();
+  const perPage = 1000;
+
+  const [profilesRes, firstAuthPage] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("*, department:departments(name)")
+      .order("created_at", { ascending: false }),
+    admin
+      ? admin.auth.admin.listUsers({ page: 1, perPage })
+      : Promise.resolve(null),
+  ]);
+
+  if (profilesRes.error) throw new Error(profilesRes.error.message);
+
+  const emailById = new Map();
+  const confirmedById = new Map();
+  let emailAvailable = false;
+
+  if (admin && firstAuthPage) {
+    let batch = firstAuthPage.data?.users ?? [];
+    let page = 1;
+    while (batch.length > 0) {
+      emailAvailable = true;
+      for (const user of batch) {
+        if (user.email) emailById.set(user.id, user.email);
+        confirmedById.set(user.id, Boolean(user.email_confirmed_at));
+      }
+      if (batch.length < perPage || page >= 10) break;
+      page += 1;
+      const { data: nextAuthData } = await admin.auth.admin.listUsers({
+        page,
+        perPage,
+      });
+      batch = nextAuthData?.users ?? [];
+    }
+  }
+
+  return {
+    users: (profilesRes.data ?? []).map((row) => {
+      const id = (row).id;
+      return {
+        ...(row),
+        email: emailById.get(id) ?? null,
+        emailConfirmed: confirmedById.has(id) ? confirmedById.get(id) : null,
+      };
+    }),
+    emailAvailable,
+  };
+}
+
+export async function getProfileById(id) {
+  if (!UUID_RE.test(id)) return null;
+
+  const supabase = await createClient();
+  const admin = createAdminClient();
+
+  const [profileRes, authRes] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("*, department:departments(name)")
+      .eq("id", id)
+      .maybeSingle(),
+    admin
+      ? admin.auth.admin.getUserById(id).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+
+  if (profileRes.error) throw new Error(profileRes.error.message);
+  if (!profileRes.data) return null;
+
+  const authUser = authRes?.data?.user ?? null;
+  const email = authUser?.email ?? null;
+  const emailConfirmed = authUser ? Boolean(authUser.email_confirmed_at) : null;
+
+  return {
+    ...(profileRes.data),
+    email,
+    emailConfirmed,
+  };
+}
+
+export async function listDepartmentsWithCounts() {
+  const supabase = await createClient();
+  const [departments, staff] = await Promise.all([
+    supabase
+      .from("departments")
+      .select("id, code, name, description, is_active, sort_order")
+      .order("sort_order"),
+    supabase
+      .from("profiles")
+      .select("department_id, role")
+      .eq("role", "staff")
+      .eq("is_active", true),
+  ]);
+
+  if (departments.error) throw new Error(departments.error.message);
+
+  const counts = new Map();
+  for (const row of staff.data ?? []) {
+    if (row.department_id) {
+      counts.set(row.department_id, (counts.get(row.department_id) ?? 0) + 1);
+    }
+  }
+
+  return (departments.data ?? []).map((department) => ({
+    ...department,
+    staff_count: counts.get(department.id) ?? 0,
+  }));
+}
+
+export async function listSlaPolicies() {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("sla_policies")
+    .select("id, category_id, priority, resolution_hours");
+
+  if (error) throw new Error(error.message);
+  return (data ?? []);
+}
+
+export async function listCategoriesForAdmin() {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("categories")
+    .select("id, slug, name, default_department_id, is_active, sort_order, department:departments(name)")
+    .order("sort_order");
+
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
